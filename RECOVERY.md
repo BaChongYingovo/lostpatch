@@ -1,0 +1,52 @@
+# A real session, three versions, no Git commit
+
+During development we used Codex to edit a disposable file called `lp-forecast-demo.mjs`. We wrote down its SHA-256 after each edit. The file lived outside Git. We kept the real session log private.
+
+The question was whether LostPatch could find the **middle** version, even though the last edit removed most of its body.
+
+## What happened
+
+1. An add-file patch created a function that calculated a mean.
+2. A patch stored in a JavaScript constant changed it to calculate a median. This was the version we wanted to recover.
+3. A final patch replaced the implementation with `return 0`.
+
+Using the installed v0.2.0 CLI we searched for the filename alone. It found one snapshot and two replays. We saved them to three different text files. **All three matched the digests recorded before recovery.** The file on disk still returned zero.
+
+| Version | Evidence | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Mean | Add-file text | 224 | `805a91230524cbce533bd63026f5a715159a9f6d2b4efa57a4d6b03aab97ca83` |
+| Median | First replay | 309 | `8a3070e2a913b85b712cc40d8da24e83e709c2781e166394a2e6c9e2c12d03c0` |
+| Return zero | Second replay | 49 | `b50950459281f84d36c38369240f4fd35ecab6044edf360fd4676be3dee57d49` |
+
+All three were labelled unconfirmed because this Codex session used JavaScript wrappers. The hashes let us confirm this particular result independently. Without those hashes, we would have needed to inspect each candidate.
+
+## What the middle version contained
+
+```js
+export function forecast(samples) {
+  const valid = samples.filter(Number.isFinite)
+  if (!valid.length) return null
+  const ordered = valid.toSorted((a, b) => a - b)
+  const middle = Math.floor(ordered.length / 2)
+  return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2
+}
+```
+
+The example uses UTF-8, LF line endings and one final newline. Compare a saved candidate with the expected digest using Node.
+
+```sh
+node -e "const fs=require('node:fs'), crypto=require('node:crypto'); console.log(crypto.createHash('sha256').update(fs.readFileSync('median.txt')).digest('hex'))"
+```
+
+## Try a controlled recovery
+
+Use a scratch directory with an invented file. Avoid doing this with your work in progress. Have your coding agent create the file and edit it twice using its patch tool in a single session. Record a digest after each edit. Once the session has been written to disk, search by the file's name.
+
+```sh
+node lostpatch.mjs lp-forecast-demo.mjs
+node lostpatch.mjs lp-forecast-demo.mjs --save ID --out median.txt
+```
+
+Use the ID from your own listing. If this client wrote its changes through a shell command, pruned the logs, or never recorded the base, results will differ. You can also run `node lostpatch.mjs --demo` to try a separate built-in example without starting a coding agent.
+
+This controlled recovery from one real log cannot establish a success rate. A shell edit or a human edit between recorded patches can make a replay silently stale.

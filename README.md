@@ -75,6 +75,8 @@ The optional [LostPatch skill](https://github.com/BaChongYingovo/lostpatch/relea
 
 ## How much should I trust a result?
 
+We [tried recovering three versions of one uncommitted file](RECOVERY.md) in a real Codex session. The middle version survived only as a patch. All three matched the hashes recorded at the time.
+
 | Label | Evidence |
 | --- | --- |
 | `snapshot` | The log holds a complete text candidate. A read can normalize line endings. |

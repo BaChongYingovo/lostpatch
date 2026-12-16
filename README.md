@@ -1,0 +1,83 @@
+# LostPatch
+
+**Your coding agent overwrote a file. You never committed it. There may still be a copy in the session log.**
+
+[Try the example](https://bachongyingovo.github.io/lostpatch/) · [Download the offline viewer](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html) · [Get the CLI](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs) · [中文](README.zh-CN.md)
+
+LostPatch searches the local history that **Codex, Claude Code and DeepSeek Harness** already left behind. Pick an earlier version, see exactly what changed and save a separate text file. You can install it after the accident.
+
+[![Example showing the original cart calculation beside the return 0 that replaced it](assets/recovery.png)](https://bachongyingovo.github.io/lostpatch/)
+
+## Try it without sharing a log
+
+Open the [example](https://bachongyingovo.github.io/lostpatch/). In this synthetic session, a working shopping cart suddenly returns zero.
+
+1. Select **Before write** to see what Claude Code overwrote.
+2. Choose **Patch replay** to see the same implementation rebuilt independently from a Codex patch.
+3. Switch to **File** and choose **Save a copy**. Check the downloaded text before using it.
+
+For your own files, download [LostPatch.html](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html), open it offline, and drop in one or more session files. Each selection replaces the previous view. The viewer contains no analytics, external scripts or network client. **Keep your logs private.** They can contain source code, prompts and credentials.
+
+## Can't remember which session?
+
+Download [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs). Use Node 24 for all three formats. No packages or API key are needed. In the download directory, try the filename you remember.
+
+```sh
+node lostpatch.mjs cart.ts
+```
+
+The initial search prints metadata only. Narrow it to `src/cart.ts` or select a folder with `--from ./saved-logs`. Use the same query and flags for the next two commands, replacing `ID` with a listed identifier.
+
+```sh
+node lostpatch.mjs cart.ts --show ID
+node lostpatch.mjs cart.ts --save ID --out cart.recovered.txt
+```
+
+A save refuses to overwrite an existing file. LostPatch never executes commands from the log, opens a path named by a log entry or writes a recovered file into your project on its own.
+
+| Source | Default location | What can be present |
+| --- | --- | --- |
+| Codex | `~/.codex/sessions/` and `~/.codex/archived_sessions/` | Add-file bodies, update hunks and patch results |
+| Claude Code | `~/.claude/projects/` | Original text from before an overwrite, full reads, writes and edits |
+| DeepSeek Harness | `~/.dsh/sessions/` | Numbered complete reads, writes and edits, including OPS and v4 Zstandard logs |
+
+On Windows, `~` is your user folder. The CLI respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The viewer needs browser support for Zstandard to open compressed logs. Use the CLI if your browser doesn't have it.
+
+## How much should I trust a result?
+
+| Label | Evidence |
+| --- | --- |
+| `snapshot` | The log holds a complete text candidate. A read can normalize line endings. |
+| `replay` | A recorded edit matched an earlier candidate in the **same log**, for the same path. Manual and shell edits may be missing. |
+| `fragment` | The base is missing, ambiguous or inconsistent. Save the hunk as a clue, never as a replacement file. |
+| `?` | The call is unconfirmed. This includes literal patches found inside JavaScript wrappers. It could be a proposal that never reached disk. |
+
+Versions from separate logs may appear next to each other for comparison. Edits are never carried from one log to another. Known failed calls and calls with no matching result are skipped. An entry can be incomplete even when the tool reported success.
+
+LostPatch cannot recreate bytes that weren't recorded. It doesn't run shell history, evaluate JavaScript, recover deleted logs, reconstruct binaries, or guarantee an exact filesystem snapshot. Check your editor history, Git and backups too.
+
+## More options
+
+```sh
+node lostpatch.mjs --demo
+node lostpatch.mjs cart.ts --from ./one.jsonl --from ./more --json
+node lostpatch.mjs cart.ts --limit 100
+```
+
+`--json` returns metadata and scan counts, including malformed or skipped records. Treat the paths as private. Exit status is `0` for matches, `1` for no match and `2` for usage or input errors without usable results. A partial scan reports warnings. IDs depend on the log location and record, so list again if you move a log.
+
+## Build and verify
+
+```sh
+git clone https://github.com/BaChongYingovo/lostpatch.git
+cd lostpatch
+node --test
+node scripts/build.mjs
+node dist/lostpatch.mjs --demo
+```
+
+Node 20+ handles plain JSONL. Compressed DSH logs require a Node build with `createZstdDecompress`. [Checksums](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/SHA256SUMS) cover both standalone files.
+
+See [how reconstruction works](DESIGN.md) for limits, counterexamples and test commands. If a format is missing, [contribute a tiny synthetic log](CONTRIBUTING.md). Please never attach a real conversation.
+
+[MIT](LICENSE)

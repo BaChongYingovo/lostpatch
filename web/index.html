@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-@STYLEHASH@'; script-src 'sha256-@SCRIPTHASH@'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Find earlier file versions in local Codex, Claude Code and DeepSeek Harness sessions. No uploads.">
+<title>LostPatch · Recover code from agent logs</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23fac34a' rx='12'/%3E%3Cpath d='M8 19h22a10 10 0 010 20H17M18 9 8 19l10 10' fill='none' stroke='%23252a24' stroke-width='5'/%3E%3C/svg%3E">
+<style>@STYLE@</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <symbol id="back" viewBox="0 0 24 24"><path d="M3 9h13a5 5 0 0 1 0 10H7M9 3 3 9l6 6"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v2M3 19h16l3-9H6z"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6zM8.5 12l2 2 5-5"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1.5 1-2 1.5-2 2.5m0 3v.1"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l3 2"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+</svg>
+<header>
+  <div class="brand"><span class="mark"><svg><use href="#back"/></svg></span>LostPatch</div>
+  <div class="tools">
+    <span class="privacy"><svg><use href="#shield"/></svg><span data-t="local"></span></span>
+    <button id="lang">中文</button>
+    <a href="@REPO@" target="_blank" rel="noreferrer noopener">GitHub<svg><use href="#external"/></svg></a>
+  </div>
+</header>
+<main>
+  <section id="drop" class="hero">
+    <div class="intro">
+      <h1 data-t="heading"></h1>
+      <p data-t="lead"></p>
+    </div>
+    <div class="actions">
+      <input type="file" id="picker" multiple hidden>
+      <button id="open" class="primary"><svg><use href="#folder"/></svg><span data-t="open"></span></button>
+      <button id="guide"><svg><use href="#help"/></svg><span data-t="guide"></span></button>
+    </div>
+  </section>
+  <div class="bar">
+    <div><span class="chip" id="mode"></span><span id="summary"></span></div>
+    <button id="clear" hidden data-t="clear"></button>
+  </div>
+  <div role="status" id="notice" hidden></div>
+  <div id="desk">
+    <aside>
+      <div class="find">
+        <input id="filter" autocomplete="off" spellcheck="false" type="search">
+        <select id="files"></select>
+      </div>
+      <h2><svg><use href="#clock"/></svg><span data-t="history"></span><span id="count"></span></h2>
+      <div id="versions"></div>
+    </aside>
+    <section class="viewer">
+      <div class="topline">
+        <div class="fileinfo">
+          <div><svg><use href="#file"/></svg><b id="filename" dir="auto"></b></div>
+          <span id="dirname" dir="auto"></span>
+        </div>
+        <button class="square" id="copy"><svg><use href="#copy"/></svg></button>
+        <button class="save" id="save"><svg><use href="#down"/></svg><span data-t="save"></span></button>
+      </div>
+      <div class="switchrow">
+        <div class="tabs">
+          <button id="diff" data-t="diff"></button>
+          <button id="plain" data-t="plain"></button>
+        </div>
+        <span id="delta"></span>
+      </div>
+      <div id="code" tabindex="0" role="region"></div>
+      <div class="evidence">
+        <div id="status"></div>
+        <span id="source"></span>
+      </div>
+    </section>
+  </div>
+  <p class="foot"><svg><use href="#shield"/></svg><span data-t="foot"></span></p>
+  <noscript>Enable JavaScript to parse the files locally. Or use the LostPatch command line tool.</noscript>
+</main>
+<dialog id="about">
+  <form method="dialog"><button id="close" aria-label="Close" value="close">×</button></form>
+  <h2 data-t="guide"></h2>
+  <p data-t="guide1"></p>
+  <dl>
+    <dt>Codex</dt><dd>~/.codex/sessions/</dd>
+    <dt>Claude Code</dt><dd>~/.claude/projects/</dd>
+    <dt>DSH</dt><dd>~/.dsh/sessions/</dd>
+  </dl>
+  <p data-t="guide2"></p>
+  <p data-t="guide3"></p>
+  <p data-t="guide4"></p>
+</dialog>
+<div id="overlay" hidden data-t="drop"></div>
+<div role="status" id="toast" hidden></div>
+<script>@SCRIPT@</script>
+</body>
+</html>

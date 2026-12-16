@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tgz
+*.jsonl
+*.zstd
+*.recovered*
+*.log
+.DS_Store

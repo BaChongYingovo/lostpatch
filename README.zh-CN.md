@@ -1,0 +1,69 @@
+# LostPatch
+
+**AI 把文件改坏了，还没来得及提交？会话日志里可能还留着上一版。**
+
+[试用示例](https://bachongyingovo.github.io/lostpatch/) · [下载离线网页](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html) · [下载命令行版](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs) · [English](README.md)
+
+LostPatch 从 Codex、Claude Code 和 DeepSeek Harness 已有的本地记录里查找旧稿。事故发生后才装也来得及。选中一个版本，核对差异，再另存副本。
+
+[![购物车结算逻辑被一行 return 0 覆盖，左侧可切换之前的版本](assets/recovery-zh.png)](https://bachongyingovo.github.io/lostpatch/)
+
+## 先试一次
+
+打开[示例](https://bachongyingovo.github.io/lostpatch/)。这是一组专门编写的演示数据，原本能正常结算的购物车突然只会返回零。
+
+1. 选「覆盖前」，查看 Claude Code 写入时留下的旧稿。
+2. 选「补丁重建」，查看从另一个 Codex 会话独立拼出的同一份代码。
+3. 点「原文」，再点「下载副本」。核对下载的文本后再使用。
+
+要查自己的记录，建议下载 [LostPatch.html](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html)，断网打开，选一份或多份会话文件。每次选择都会替换当前列表。页面没有统计脚本，也不会上传日志。**不要把真实日志贴进 Issue 或发给陌生人**，里面可能含有私有代码、对话和密钥。
+
+## 只记得文件名
+
+下载 [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs)，推荐使用 Node 24。在下载目录里运行下面这条命令，不需要安装依赖或配置 API 密钥。
+
+```sh
+node lostpatch.mjs cart.ts
+```
+
+第一次搜索只列版本信息。文件重名时可以搜 `src/cart.ts`，也可以加 `--from ./saved-logs` 限定目录。下面两步保留原有搜索条件，把 `ID` 替换成列表里的编号。
+
+```sh
+node lostpatch.mjs cart.ts --show ID
+node lostpatch.mjs cart.ts --save ID --out cart.recovered.txt
+```
+
+保存遇到同名文件会拒绝覆盖。程序不会执行记录里的命令，也不会根据记录里的文件路径去读写你的项目。
+
+| 工具 | 默认位置 | 可能留下的内容 |
+| --- | --- | --- |
+| Codex | `~/.codex/sessions/` 和 `~/.codex/archived_sessions/` | 新增文件的正文、修改片段和补丁结果 |
+| Claude Code | `~/.claude/projects/` | 覆盖前的原文、完整读取、写入和编辑 |
+| DeepSeek Harness | `~/.dsh/sessions/` | 完整的带行号读取、写入和编辑，含 OPS 和 v4 压缩日志 |
+
+Windows 的 `~` 代表用户主目录。命令行支持 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。浏览器不支持 Zstandard 时，请用命令行读取压缩日志。
+
+## 这些结果能信到什么程度
+
+| 标记 | 如何理解 |
+| --- | --- |
+| `snapshot` | 日志里直接保存了一份完整文本。读取记录可能改变了换行格式。 |
+| `replay` | 在同一日志、同一路径的旧版上应用了记录中的编辑。外部改动可能没有留下痕迹。 |
+| `fragment` | 缺少原稿、存在多处匹配或内容冲突。只能作为找回代码的线索，不能拿来替换整份文件。 |
+| `?` | 无法确认是否真的执行过，包括从 JavaScript 包装代码中静态取出的补丁。 |
+
+不同日志中的版本可以并排查看，重建时各自独立。明确失败或没有回执的调用会跳过。日志缺失的字节无法凭空找回，纯终端命令、二进制内容、已清理的会话都有可能无解。也请检查编辑器本地历史、Git 和备份。
+
+## 更多用法
+
+```sh
+node lostpatch.mjs --demo
+node lostpatch.mjs cart.ts --from ./one.jsonl --from ./more --json
+node lostpatch.mjs cart.ts --limit 100
+```
+
+`--json` 输出版本信息和扫描统计，文件路径也可能包含个人信息。退出码 `0` 表示找到候选，`1` 表示没找到，`2` 表示参数错误或输入出错且没有可用结果。扫描不完整时有额外提示。移动日志后请重新查询编号。
+
+普通 JSONL 需要 Node 20 以上，压缩记录需要支持 `createZstdDecompress` 的 Node 版本。下载后可核对[校验值](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/SHA256SUMS)。[原理与边界](DESIGN.md)和[贡献指南](CONTRIBUTING.md)中提供了复验方法。
+
+[MIT 许可](LICENSE)

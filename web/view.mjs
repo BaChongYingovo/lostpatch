@@ -1,0 +1,436 @@
+import { example } from '../src/demo.mjs'
+import { scan } from '../src/stream.mjs'
+import { compare, safe, title } from '../src/present.mjs'
+import { difference, split } from './diff.mjs'
+
+const words = {
+  local: ['Local only', '仅在本机处理'],
+  open: ['Open logs', '打开日志'],
+  guide: ['Where are my logs?', '去哪找日志？'],
+  heading: ['Find the code your agent overwrote.', '找回被 AI 覆盖的那版代码。'],
+  lead: [
+    'Look through Codex, Claude Code and DSH logs for earlier versions, even without a commit. Drop session files here or explore the example below.',
+    '没有提交过也能试。拖入 Codex、Claude Code 或 DSH 会话文件，查找旧版本。也可以先试试下方示例。',
+  ],
+  demo: ['Example', '示例'],
+  live: ['Your logs', '本地日志'],
+  clear: ['Clear logs', '清空列表'],
+  history: ['Version history', '历史版本'],
+  save: ['Save a copy', '下载副本'],
+  plain: ['File', '原文'],
+  diff: ['Changes', '对比'],
+  copy: ['Copy text', '复制文本'],
+  copied: ['Copied', '已复制'],
+  noCopy: [
+    'Clipboard unavailable. Select the text or save a copy.',
+    '无法使用剪贴板，请选中文本或下载副本。',
+  ],
+  foot: [
+    'Files stay in this tab. Nothing is uploaded. Review the saved text before using it.',
+    '仅在本页读取，不上传。请核对下载的文本，再决定如何使用。',
+  ],
+  guide1: [
+    'Pick session files from your home folder. On macOS, press ⌘⇧G in the file picker. On Windows, start from %USERPROFILE%.',
+    '在用户主目录中找会话文件。Mac 选择文件时按 ⌘⇧G，Windows 从 %USERPROFILE% 开始找。',
+  ],
+  guide2: [
+    'Choose one or more .jsonl files. Codex also has ~/.codex/archived_sessions/. If your browser cannot open .zstd, use the Node 24 command line version.',
+    '选择一份或多份 .jsonl 文件。Codex 也可能存在 ~/.codex/archived_sessions/。浏览器无法解压 .zstd 时，请用 Node 24 命令行版。',
+  ],
+  guide3: [
+    'Every selection replaces this view. Only recorded text can be recovered. Shell commands, missing logs and partial edits may leave no complete copy. Keep logs private.',
+    '每次打开会重新载入。只能找回有记录的文本，命令行操作、日志已丢或只有局部编辑时可能没有整稿。请勿公开私人会话。',
+  ],
+  guide4: [
+    'Changes compares the selected text against the newest complete candidate in these logs. It ignores line endings. Saving downloads the selected version as a new .txt file.',
+    '对比模式以日志中最新的整稿候选为基准，忽略换行格式。下载只会另存所选内容的 .txt 副本。',
+  ],
+  drop: ['Drop session logs here', '松开以读取会话日志'],
+  filter: ['Find a file…', '搜索文件名…'],
+  choose: ['Select a file', '选择文件'],
+  loading: ['Reading locally…', '正在本机读取…'],
+  none: [
+    'No match. Try a different filename or open other session logs.',
+    '没有找到。请换个文件名或打开其他会话日志。',
+  ],
+  nodata: [
+    'No versions here. Open a JSONL log with file writes, reads or edits.',
+    '没找到候选版本。请打开含文件写入、读取或编辑的 JSONL 日志。',
+  ],
+  large: ['Preview shortened. Saving includes the entire selected text.', '预览已截短，下载保留所选全文。'],
+  current: ['Latest in these logs', '日志内最新候选'],
+  older: ['Compared with latest', '对比日志内最新版本'],
+  same: ['Same lines as latest', '与最新候选的内容逐行相同'],
+  limited: ['Large comparison. Showing the selected text.', '对比内容过大，仅显示所选原文。'],
+  fragment: [
+    'Fragment only. The original file could not be reconstructed.',
+    '只有改动片段，不能当成整份文件。',
+  ],
+  proposed: ['Unconfirmed call. The change may never have run.', '未确认操作，可能从未实际执行。'],
+  snapshot: ['Full text recorded in a write.', '来自完整写入记录。'],
+  read: ['Captured by a read. Line endings may differ.', '来自完整读取，换行格式可能不同。'],
+  before: ['Original text just before the overwrite.', '被覆盖前的原文。'],
+  replay: [
+    'Rebuilt from edits. Check for changes outside the log.',
+    '根据编辑记录重建，请核对日志之外的改动。',
+  ],
+  noTime: ['Unknown time', '时间未知'],
+  empty: ['Empty file', '空文件'],
+  zstd: ['Use the CLI for compressed logs on this browser.', '此浏览器请使用命令行版读取压缩日志。'],
+  cap: ['Preview limit reached. Use the CLI for more results.', '已达到预览上限，请用命令行查看更多结果。'],
+  errors: [
+    'Some data was unreadable or unsupported. Results may be incomplete.',
+    '有部分记录无法读取或不支持，结果可能不完整。',
+  ],
+  titles: [
+    '',
+    {
+      read: '完整读取',
+      write: '完整写入',
+      before: '覆盖前',
+      patch: '补丁重建',
+      edit: '编辑重建',
+      missing: '缺失原稿',
+      conflict: '内容冲突',
+    },
+  ],
+}
+const $ = (id) => document.getElementById(id)
+const el = (tag, cls = '', text = '') => {
+  const node = document.createElement(tag)
+  node.className = cls
+  node.textContent = text
+  return node
+}
+let lang = navigator.language.startsWith('zh') ? 1 : 0
+const t = (key) => words[key][lang]
+let demo = true,
+  groups = new Map(),
+  selected = '',
+  current = 0,
+  preferDiff = true,
+  countLogs = 0,
+  active = null
+let warnings = new Set(),
+  toastTimer
+const shortName = (s) => s.split(/[\\/]/).pop()
+function notice(s) {
+  $('notice').hidden = !s
+  $('notice').textContent = s
+}
+function tell(s) {
+  clearTimeout(toastTimer)
+  $('toast').textContent = s
+  $('toast').hidden = false
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 2400)
+}
+function translate() {
+  document.documentElement.lang = lang ? 'zh' : 'en'
+  $('lang').textContent = lang ? 'EN' : '中文'
+  for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t)
+  $('filter').placeholder = t('filter')
+  $('filter').setAttribute('aria-label', t('filter'))
+  $('copy').title = t('copy')
+  $('copy').setAttribute('aria-label', t('copy'))
+  $('files').setAttribute('aria-label', t('choose'))
+  $('code').setAttribute('aria-label', t('plain'))
+}
+function update() {
+  let size = 0
+  for (const list of groups.values()) size += list.length
+  $('summary').textContent = lang
+    ? countLogs + ' 份日志 · ' + groups.size + ' 个文件 · ' + size + ' 条记录'
+    : countLogs +
+      ' log' +
+      (countLogs === 1 ? '' : 's') +
+      ' · ' +
+      groups.size +
+      ' file' +
+      (groups.size === 1 ? '' : 's') +
+      ' · ' +
+      size +
+      ' records'
+  $('mode').textContent = t(demo ? 'demo' : 'live')
+  $('mode').classList.toggle('live', !demo)
+  $('clear').hidden = demo
+  notice([...warnings].map(t).join(' ') || (!groups.size ? t('nodata') : ''))
+  filter()
+}
+function filter() {
+  const query = $('filter').value.trim().toLowerCase().replaceAll('\\', '/')
+  const select = $('files')
+  const names = [...groups.keys()].filter((k) =>
+    groups.get(k)[0].path.toLowerCase().replaceAll('\\', '/').includes(query),
+  )
+  select.replaceChildren()
+  for (const k of names) {
+    const v = groups.get(k)[0]
+    const name = shortName(v.path),
+      parent = v.path.slice(0, -name.length)
+    const option = el(
+      'option',
+      '',
+      safe(name + (parent ? ' · ' + parent : '') + (k.includes('\0') ? ' · ' + v.log : '')),
+    )
+    option.value = k
+    select.append(option)
+  }
+  if (!names.includes(selected)) {
+    selected = names[0] ?? ''
+    current = 0
+  }
+  select.value = selected
+  select.title = selected ? safe(groups.get(selected)[0].path) : ''
+  draw()
+}
+function stamp(v, dates) {
+  if (!v.time) return t('noTime')
+  return (dates ? v.time.slice(0, 10) + ' · ' : '') + v.time.slice(11, 16) + ' UTC'
+}
+function chosen() {
+  return groups.get(selected)?.[current]
+}
+function draw() {
+  const list = groups.get(selected) ?? [],
+    v = list[current]
+  const history = $('versions')
+  const dates = new Set(list.map((x) => x.time.slice(0, 10))).size > 1
+  history.replaceChildren()
+  $('count').textContent = list.length
+  const windowStart = Math.max(0, current - 70)
+  function jump(target, label) {
+    const btn = el('button', '', label)
+    btn.onclick = () => {
+      current = target
+      draw()
+    }
+    history.append(btn)
+  }
+  if (windowStart) jump(windowStart - 1, lang ? '更新的记录' : 'Newer records')
+  list.slice(windowStart, windowStart + 150).forEach((item, i) => {
+    const n = i + windowStart
+    const btn = el('button', 'version')
+    btn.setAttribute('aria-pressed', n === current)
+    const who = item.source === 'Claude' ? 'Claude Code' : item.source
+    const reason = lang ? t('titles')[item.reason] : title(item)
+    btn.append(
+      el('b', '', reason + (item.proposed ? ' ?' : '')),
+      el('span', '', who + ' · ' + stamp(item, dates)),
+    )
+    btn.title = safe(item.log) + ' #' + item.line
+    btn.onclick = () => {
+      current = n
+      draw()
+      history.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true })
+    }
+    history.append(btn)
+  })
+  if (windowStart + 150 < list.length) jump(windowStart + 150, lang ? '更早的记录' : 'Older records')
+  const pin = history.querySelector('[aria-pressed=true]')
+  if (pin) {
+    const r = pin.getBoundingClientRect(),
+      box = history.getBoundingClientRect()
+    if (r.left < box.left || r.right > box.right) history.scrollLeft += r.left - box.left - 12
+    if (r.top < box.top || r.bottom > box.bottom) history.scrollTop += r.top - box.top - 5
+  }
+  const code = $('code')
+  code.replaceChildren()
+  code.scrollTop = 0
+  code.scrollLeft = 0
+  $('filename').textContent = v ? safe(shortName(v.path)) : '—'
+  $('dirname').textContent = v ? safe(v.path.slice(0, -shortName(v.path).length)) : ''
+  $('save').disabled = $('copy').disabled = !v
+  const latest = list.find((x) => x.kind !== 'fragment')
+  const canDiff = v && v.kind !== 'fragment' && latest && latest !== v
+  $('diff').disabled = !canDiff
+  let diff = canDiff && preferDiff
+  let rows = diff ? difference(latest.body, v.body) : null
+  const tooBig = diff && !rows
+  diff = !!rows
+  $('diff').setAttribute('aria-pressed', diff)
+  $('plain').setAttribute('aria-pressed', !diff)
+  $('delta').textContent = ''
+  $('source').textContent = ''
+  $('status').textContent = ''
+  if (!v) {
+    code.append(el('div', 'empty', t('none')))
+    return
+  }
+  const msg =
+    v.kind === 'fragment'
+      ? 'fragment'
+      : v.proposed
+        ? 'proposed'
+        : v.reason === 'read' || v.reason === 'before'
+          ? v.reason
+          : v.kind
+  $('status').textContent = t(msg)
+  $('status').className = msg === 'fragment' || v.proposed ? 'warn' : ''
+  $('source').textContent = safe(v.log) + ' #' + v.line
+  if (diff) {
+    const plus = rows.filter((r) => r[0] === 'add').length,
+      minus = rows.filter((r) => r[0] === 'del').length
+    $('delta').textContent = plus + minus ? t('older') + '   +' + plus + '  −' + minus : t('same')
+  } else {
+    rows = split(v.body.slice(0, 200000)).map((s, i) => ['', i + 1, s])
+    $('delta').textContent = tooBig ? t('limited') : v === latest ? t('current') : stamp(v, dates)
+  }
+  const container = el('div', 'lines')
+  for (const [kind, number, line] of rows.slice(0, 2400)) {
+    const row = el('div', 'row ' + kind)
+    row.append(
+      el('i', '', number),
+      el('b', '', kind === 'del' ? '−' : kind === 'add' ? '+' : ''),
+      el('span', '', safe(line)),
+    )
+    container.append(row)
+  }
+  code.append(container)
+  if (!rows.length) code.append(el('div', 'empty', t('empty')))
+  if (rows.length > 2400 || (!diff && v.body.length > 200000)) code.append(el('div', 'empty', t('large')))
+}
+async function load(files) {
+  active?.abort()
+  const control = (active = new AbortController())
+  const { signal } = control
+  demo = !files
+  groups = new Map()
+  warnings = new Set()
+  current = countLogs = 0
+  selected = $('filter').value = ''
+  update()
+  notice(t('loading'))
+  const input = files ?? example()
+  let storage = 0,
+    count = 0,
+    tick = 0
+  for (const log of input) {
+    if (signal.aborted) return
+    let chunks
+    if (log.data) chunks = [log.data]
+    else {
+      chunks = log.stream()
+      if (/\.zstd?$/i.test(log.name)) {
+        try {
+          chunks = chunks.pipeThrough(new DecompressionStream('zstd'))
+        } catch {
+          warnings.add('zstd')
+          continue
+        }
+      }
+    }
+    try {
+      const id = countLogs++
+      const result = await scan(
+        chunks,
+        (v) => {
+          storage += v.body.length + v.path.length
+          if (++count > 16000 || storage > 32 * 1024 * 1024) throw new RangeError('limit')
+          const key = /^(?:[a-z]:[\\/]|\/|\\\\)/i.test(v.path) ? v.path : id + '\0' + v.path
+          if (!groups.has(key)) groups.set(key, [])
+          groups.get(key).push({ ...v, log: log.name })
+        },
+        {
+          signal,
+          onProgress: async (bytes) => {
+            if (performance.now() - tick > 60) {
+              tick = performance.now()
+              notice(
+                t('loading') +
+                  ' ' +
+                  countLogs +
+                  ' / ' +
+                  input.length +
+                  ' · ' +
+                  Math.ceil(bytes / 1048576) +
+                  ' MiB',
+              )
+              await new Promise((resolve) => setTimeout(resolve, 0))
+            }
+          },
+        },
+      )
+      if (result.bad || result.skipped || result.unsupported || result.unmatched) warnings.add('errors')
+    } catch (e) {
+      if (signal.aborted) return
+      if (e instanceof RangeError && e.message === 'limit') {
+        warnings.add('cap')
+        break
+      }
+      warnings.add('errors')
+    }
+  }
+  if (signal.aborted) return
+  for (const list of groups.values()) list.sort(compare)
+  selected = groups.keys().next().value ?? ''
+  const list = groups.get(selected) ?? []
+  current = Math.max(
+    0,
+    list.findIndex((v) => v.reason === 'before'),
+  )
+  preferDiff = true
+  update()
+}
+$('filter').oninput = filter
+$('files').onchange = (e) => {
+  selected = e.target.value
+  current = 0
+  filter()
+}
+$('diff').onclick = () => {
+  preferDiff = true
+  draw()
+}
+$('plain').onclick = () => {
+  preferDiff = false
+  draw()
+}
+$('lang').onclick = () => {
+  lang = 1 - lang
+  translate()
+  update()
+}
+$('guide').onclick = () => $('about').showModal()
+$('open').onclick = () => $('picker').click()
+$('picker').onchange = (e) => {
+  const list = [...e.target.files]
+  e.target.value = ''
+  if (list.length) load(list)
+}
+$('clear').onclick = () => load()
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(chosen().body)
+    tell(t('copied'))
+  } catch {
+    tell(t('noCopy'))
+  }
+}
+$('save').onclick = () => {
+  const v = chosen()
+  const a = el('a')
+  a.href = URL.createObjectURL(new Blob([v.body], { type: 'text/plain;charset=utf-8' }))
+  a.download =
+    'lostpatch-' +
+    shortName(v.path)
+      .replace(/[^\p{L}\p{N}_.-]/gu, '_')
+      .slice(0, 90) +
+    (v.kind === 'fragment' ? '.fragment' : '.recovered') +
+    '.txt'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+window.ondragover = (e) => {
+  e.preventDefault()
+  $('overlay').hidden = false
+}
+window.ondragleave = (e) => {
+  if (!e.relatedTarget) $('overlay').hidden = true
+}
+window.ondrop = (e) => {
+  e.preventDefault()
+  $('overlay').hidden = true
+  if (e.dataTransfer.files.length) load([...e.dataTransfer.files])
+}
+translate()
+load()

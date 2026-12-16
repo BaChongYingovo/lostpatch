@@ -1,0 +1,90 @@
+"""Optional offline smoke test. Build first, then run with Playwright for Python."""
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1]
+url = (root / 'dist' / 'index.html').as_uri()
+demo = json.loads(subprocess.check_output([
+    'node', '--input-type=module', '-e',
+    "import {example} from './src/demo.mjs'; console.log(JSON.stringify(example().map(x=>[x.name,new TextDecoder().decode(x.data)])))"
+], cwd=root))
+before = json.loads(demo[1][1].splitlines()[1])['toolUseResult']['originalFile']
+
+def log(name, content):
+    return dict(name=name, mimeType='application/x-ndjson', buffer=content.encode())
+
+def write(path, body):
+    return '\n'.join(json.dumps(r) for r in [
+        dict(type='tool/call', data=dict(name='write', callId='w', arguments=dict(file_path=path,content=body))),
+        dict(type='tool/result', data=dict(message=dict(isError=False,toolCallId='w')))])+'\n'
+
+def check(browser, width, locale):
+    ctx = browser.new_context(offline=True, accept_downloads=True, locale=locale,
+                              viewport=dict(width=width,height=860))
+    page=ctx.new_page()
+    page.set_default_timeout(4000)
+    requests,errors=[],[]
+    page.on('request',lambda req: requests.append(req.url) if req.url.startswith(('http:','https:')) else None)
+    page.on('pageerror',lambda err: errors.append(str(err)))
+    page.on('dialog',lambda dialog: (errors.append('unexpected dialog'),dialog.dismiss()))
+    page.goto(url)
+    find=page.locator
+    expect(find('#versions button')).to_have_count(4)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert find('#code .add').count()==6 and find('#code .del').count()==1
+    assert find('#code').evaluate('(e) => e.scrollWidth <= e.clientWidth + 1')
+    if os.environ.get('CAPTURE'):
+        where=Path(os.environ['CAPTURE']) / (locale+'-'+str(width)+'.png')
+        page.screenshot(path=where,full_page=True)
+    find('#guide').click()
+    expect(find('#about')).to_be_visible()
+    find('#close').click()
+    find('#lang').click()
+    find('#plain').click()
+    assert not find('#code .del').count()
+    find('#versions button').nth(0).click()
+    expect(find('#code')).to_contain_text('return 0')
+    find('#versions button').nth(2).click()
+    expect(find('#code')).to_contain_text('shipping')
+    with page.expect_download() as d:
+        find('#save').click()
+    assert d.value.path().read_bytes()==before.encode()
+    find('#filter').fill('tax.ts')
+    expect(find('#status')).to_have_class('warn')
+    find('#filter').fill('missing')
+    expect(find('#save')).to_be_disabled()
+    find('#picker').set_input_files([log(name,data) for name,data in demo])
+    expect(find('#clear')).to_be_visible()
+    expect(find('#versions button')).to_have_count(4)
+    # Neither the filename nor any content should be interpreted as HTML.
+    literal='</script><img src="https://example.invalid/x" onerror="alert(1)">\n🪐星空'
+    rows=write('/work/one/page.ts',literal)+'bad json\n'+write('/work/two/page.ts','other')
+    find('#picker').set_input_files(log('payload.jsonl',rows))
+    expect(find('#code')).to_contain_text('星空')
+    expect(find('#notice')).to_be_visible()
+    expect(find('#desk img')).to_have_count(0)
+    expect(find('#files option')).to_have_count(2)
+    with page.expect_download() as d:
+        find('#save').click()
+    assert d.value.path().read_bytes()==literal.encode()
+    assert d.value.suggested_filename.endswith('.txt')
+    find('#files').select_option(index=1)
+    expect(find('#code')).to_contain_text('other')
+    find('#clear').click()
+    expect(find('#clear')).to_be_hidden()
+    expect(find('#versions button')).to_have_count(4)
+    assert not requests and not errors, (requests, errors)
+    ctx.close()
+    print('Passed offline',width,locale)
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True,channel=os.environ.get('BROWSER_CHANNEL') or None)
+    try:
+        for w,lang in [(1360,'en-US'),(1280,'zh-CN'),(390,'en-US'),(340,'zh-CN')]:
+            check(browser,w,lang)
+    finally:
+        browser.close()

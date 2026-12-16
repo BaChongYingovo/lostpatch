@@ -1,0 +1,14 @@
+{
+  "name": "lostpatch",
+  "version": "0.1.0",
+  "description": "Find old file versions in local Codex, Claude Code and DeepSeek Harness logs.",
+  "license": "MIT",
+  "repository": "github:BaChongYingovo/lostpatch",
+  "homepage": "https://github.com/BaChongYingovo/lostpatch",
+  "keywords": ["codex", "claude-code", "file-recovery", "deepseek-harness", "jsonl"],
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "bin": { "lostpatch": "bin/lostpatch.mjs" },
+  "files": ["bin", "src", "README.zh-CN.md"],
+  "scripts": { "test": "node --test", "build": "node scripts/build.mjs" }
+}

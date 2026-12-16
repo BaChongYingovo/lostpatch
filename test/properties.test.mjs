@@ -96,11 +96,19 @@ test('1,000 Codex deletes preserve recorded text only on success and end the liv
     const emit = (payload) => session.line(JSON.stringify({ type: 'event_msg', payload }))
     const change = (op, id, ok = true) => {
       const changes = { '/a.txt': op }
-      emit(rand(2)
-        ? { type: 'patch_apply_end', call_id: id, success: ok, changes }
-        : { type: 'item_completed', item: {
-            type: 'FileChange', id, changes, status: ok ? 'completed' : rand(2) ? 'failed' : 'declined',
-          } })
+      emit(
+        rand(2)
+          ? { type: 'patch_apply_end', call_id: id, success: ok, changes }
+          : {
+              type: 'item_completed',
+              item: {
+                type: 'FileChange',
+                id,
+                changes,
+                status: ok ? 'completed' : rand(2) ? 'failed' : 'declined',
+              },
+            },
+      )
     }
     const ok = rand(2) === 1
     const content = Array.from({ length: rand(25) }, () => alphabet[rand(alphabet.length)]).join('')
@@ -108,7 +116,10 @@ test('1,000 Codex deletes preserve recorded text only on success and end the liv
     change({ type: 'add', content: 'start\n' }, 'a')
     change({ type: 'delete', content: recorded ? content : undefined }, 'b', ok)
     change({ type: 'update', unified_diff: '@@ -1 +1 @@\n-start\n+end\n' }, 'c')
-    assert.deepEqual(out.filter((v) => v.reason === 'deleted').map((v) => v.body), ok && recorded ? [content] : [])
+    assert.deepEqual(
+      out.filter((v) => v.reason === 'deleted').map((v) => v.body),
+      ok && recorded ? [content] : [],
+    )
     assert.equal(out.at(-1).kind, ok ? 'fragment' : 'replay')
     if (!ok) assert.equal(out.at(-1).body, 'end\n')
   }

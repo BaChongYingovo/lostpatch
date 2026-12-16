@@ -15,4 +15,8 @@ Use the bundled `bin/lostpatch.mjs` relative to this skill's directory. Node 24 
 
 For fragments with a positive `removedParts` count, add `--part 1` to `--save` to recover just the first removed span. Numbering starts at one. Save disjoint spans separately and label them as partial. A patch does not establish whether the last deleted line had a newline.
 
+For a Codex deletion, look for a `deleted` snapshot. It comes from a successful change that recorded the previous text. A delete command alone cannot recover that text.
+
+If the user is recovering a Claude Code file and the original path is known, a separate search with `--claude-backups` and that exact path checks Claude's local file-history store. It works without a session log. Respect the user's input scope. With this option, `--from` means a file-history directory, never a transcript folder. Use the same option when exporting. A hash of the path identifies possible backups. The time describes the backup file, so verify content before assuming chronology.
+
 To exercise the workflow without reading private logs, run `node "<skill-dir>/bin/lostpatch.mjs" --demo --json` and keep `--demo` in subsequent commands.

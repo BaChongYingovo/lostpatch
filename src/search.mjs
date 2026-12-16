@@ -20,6 +20,7 @@ export function summary(prefix, v) {
     source,
     kind,
     reason,
+    ...(v.backupVersion ? { backupVersion: v.backupVersion, backupLinks: v.backupLinks } : {}),
     proposed,
     bytes: Buffer.byteLength(body),
     removedParts: removedParts(v).length,

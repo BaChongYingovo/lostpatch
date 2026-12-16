@@ -33,6 +33,7 @@ export function safe(text) {
   )
 }
 export function title(v) {
+  if (v.reason === 'backup') return 'Backup v' + v.backupVersion
   return (
     {
       read: 'Full read',

@@ -1,6 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -83,6 +93,107 @@ test('default listing leaks no code, IDs select stable versions, save refuses ex
   assert.equal(readFileSync(join(dir, 'restored.txt'), 'utf8'), b.stdout)
   assert.equal(run('tax.ts', '--from', '.', '--json').status, 0)
   assert.equal(run('nothing.js', '--from', '.').status, 1)
+})
+
+const backupId = '11111111-1111-4111-8111-111111111111'
+const backupName = (target, version) =>
+  createHash('sha256').update(target).digest('hex').slice(0, 16) + '@v' + version
+
+test('Claude backup search works without a log, uses the original absolute path and exports exact bytes', (t) => {
+  const { dir, run } = setup(t)
+  const store = join(dir, 'store', backupId)
+  mkdirSync(store, { recursive: true })
+  const original = join(dir, 'one', 'cart.ts')
+  const data = '\ufeffexport const value = 12\r\n草稿🌳'
+  writeFileSync(join(store, backupName(original, 3)), data)
+  writeFileSync(join(store, backupName(original, 11)), '')
+  writeFileSync(join(store, backupName(join(dir, 'two', 'cart.ts'), 3)), 'another folder')
+  writeFileSync(join(store, backupName(original, '3.txt')), 'unrelated')
+  const args = ['--claude-backups', 'one/cart.ts', '--from', 'store']
+  const scan = run(...args, '--json')
+  assert.equal(scan.status, 0, scan.stderr)
+  assert.doesNotMatch(scan.stdout, /草稿|export const|another folder/)
+  const { versions, stats } = JSON.parse(scan.stdout)
+  assert.equal(versions.length, 2)
+  assert.equal(stats.logs, 0)
+  assert.equal(stats.backups, 2)
+  const old = versions.find((v) => v.backupVersion === 3)
+  assert.equal(old.reason, 'backup')
+  assert.equal(run(...args, '--save', old.id, '--out', 'copy.txt').status, 0)
+  assert.deepEqual(readFileSync(join(dir, 'copy.txt')), Buffer.from(data))
+  assert.equal(run(...args, '--save', old.id, '--out', 'copy.txt').status, 2)
+  assert.equal(run('--claude-backups', 'cart.ts', '--from', 'store').status, 1)
+  assert.equal(run('--claude-backups', '--demo', 'one/cart.ts').status, 2)
+  assert.equal(run('one/cart.ts', '--from', 'store').status, 1)
+  assert.deepEqual(readdirSync(dir).sort(), ['copy.txt', 'store'])
+})
+
+test('backup mode only reads matching regular UTF-8 files in immediate session folders', (t) => {
+  const { dir, run } = setup(t)
+  const original = '/work/未提交.ts'
+  const store = join(dir, 'file-history', backupId)
+  mkdirSync(store, { recursive: true })
+  const outside = join(dir, 'unrelated')
+  mkdirSync(outside)
+  writeFileSync(join(outside, backupName(original, 7)), 'sibling')
+  const other = '22222222-2222-4222-8222-222222222222'
+  symlinkSync(outside, join(dir, 'file-history', other), process.platform === 'win32' ? 'junction' : 'dir')
+  const args = ['--claude-backups', original]
+  const query = () =>
+    spawnSync(process.execPath, [bin, ...args, '--json'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_CONFIG_DIR: dir },
+    })
+  const a = query()
+  assert.equal(JSON.parse(a.stdout).total, 0)
+  for (const [n, body] of [Buffer.from([255]), 'X\0Y', Buffer.alloc(4194305, 65)].entries())
+    writeFileSync(join(store, backupName(original, n + 1)), body)
+  writeFileSync(join(store, backupName(original, 4)), 'safe')
+  const out = query()
+  assert.equal(out.status, 0)
+  const result = JSON.parse(out.stdout)
+  assert.equal(result.total, 1)
+  assert.equal(result.versions[0].backupVersion, 4)
+  assert.ok(result.stats.errors >= 3)
+  assert.equal(run(...args, '--from', 'unrelated').status, 1)
+})
+
+test('an archived Windows path can be looked up on any host', (t) => {
+  const { dir, run } = setup(t)
+  const store = join(dir, backupId)
+  mkdirSync(store)
+  writeFileSync(join(store, backupName('C:\\Work\\src\\cart.ts', 1)), 'data')
+  const args = ['--claude-backups', 'C:/Work/src/cart.ts', '--from', '.']
+  const out = run(...args, '--json')
+  assert.equal(out.status, 0, out.stderr)
+  const [row] = JSON.parse(out.stdout).versions
+  const show = run(...args, '--show', row.id)
+  assert.equal(show.stdout, 'data')
+  assert.match(show.stderr, /Backup v1/)
+  assert.equal(run('--claude-backups', 'C:/work/src/cart.ts', '--from', '.').status, 1)
+})
+
+test('hard links count as one backup only when all links are inside matching session folders', (t) => {
+  const { dir, run } = setup(t)
+  const target = '/src/orbit.ts'
+  const name = backupName(target, 3)
+  const dirs = [backupId, '22222222-2222-4222-8222-222222222222'].map((d) => join(dir, 'store', d))
+  for (const folder of dirs) mkdirSync(folder, { recursive: true })
+  const source = join(dirs[0], name)
+  writeFileSync(source, 'original')
+  linkSync(source, join(dirs[1], name))
+  const args = ['--claude-backups', target, '--from', 'store', '--from', './store']
+  const list = () => JSON.parse(run(...args, '--json').stdout)
+  const a = list()
+  assert.equal(a.total, 1)
+  assert.equal(a.versions[0].backupLinks, 2)
+  assert.equal(run(...args, '--show', a.versions[0].id).stdout, 'original')
+  linkSync(source, join(dir, 'outside.txt'))
+  const b = list()
+  assert.equal(b.total, 0)
+  assert.ok(b.stats.errors)
+  assert.equal(run(...args, '--show', a.versions[0].id).status, 2)
 })
 test('demo uses no private logs, changes no files, and labels incomplete edits', (t) => {
   const { dir, run } = setup(t)

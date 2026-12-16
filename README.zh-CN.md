@@ -30,7 +30,7 @@ LostPatch 从 Codex、Claude Code 和 DeepSeek Harness 已有的本地记录里�
 装有 Node 和 npm 时，直接搜你记得的文件名。首次运行从 GitHub 下载工具，日志留在本机。
 
 ```sh
-npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.2.0" cart.ts
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.3.0" cart.ts
 ```
 
 离线使用请下载 [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs)，推荐使用 Node 24。在下载目录里执行同样的搜索，不需要安装依赖或配置 API 密钥。
@@ -59,6 +59,17 @@ Windows 的 `~` 代表用户主目录。命令行支持 `CODEX_HOME` 和 `CLAUDE
 ## 整个文件都删了呢？
 
 在[示例](https://bachongyingovo.github.io/lostpatch/)里选 `coupon.ts`，可以看到「删除前」。即使文件在本次会话开始前就已存在，Codex 删除时也可能记下全文。我们用[两版 CLI 做了实测](RECOVERY.md#a-file-the-agent-only-deleted)。通过终端命令删除的文件可能没有这份记录。
+
+## Claude Code 的会话日志也丢了呢？
+
+本机可能还留着 Claude Code 的[检查点](https://code.claude.com/docs/en/checkpointing)。在原项目根目录下执行，或传入当时的完整绝对路径。原文件已经不在也能查。
+
+```sh
+node lostpatch.mjs src/cart.ts --claude-backups
+node lostpatch.mjs src/cart.ts --claude-backups --save ID --out cart.recovered.txt
+```
+
+这个模式只检查 `~/.claude/file-history/` 或 `CLAUDE_CONFIG_DIR/file-history`。查备份目录的副本时加 `--from /path/to/file-history`。路径和大小写要与原来一致。显示的是备份文件的修改时间，选用前请核对正文。[备份命名规则](DESIGN.md#claude-code-backup-lookup)来自实际观察，将来可能变化。
 
 ## 找不到整份文件，还有机会找回几行吗？
 

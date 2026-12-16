@@ -143,7 +143,10 @@ test('a complete but oversized read invalidates the old base', () => {
     tool('Edit', { file_path: filePath, old_string: 'small', new_string: 'unrelated' }),
     reply({ filePath }),
   )
-  assert.deepEqual(entry.map((v) => v.kind), ['snapshot', 'fragment'])
+  assert.deepEqual(
+    entry.map((v) => v.kind),
+    ['snapshot', 'fragment'],
+  )
 })
 
 test('DSH complete numbered reads supersede stale replays, partial or forged ones do not', () => {
@@ -251,15 +254,21 @@ test('a completed Codex deletion can be the only record of a pre-existing file',
     ]) {
       const found = recover(
         { type: 'session_meta', payload: { cwd: '/work' } },
-        patch('*** Delete File: a.txt'), event, result(),
-        patch('*** Update File: a.txt\n@@\n-a\n+oops'), result(),
+        patch('*** Delete File: a.txt'),
+        event,
+        result(),
+        patch('*** Update File: a.txt\n@@\n-a\n+oops'),
+        result(),
       )
       assert.equal(found.length, 2)
       assert.deepEqual(
         [found[0].body, found[0].reason, found[0].kind, found[0].proposed, found[1].kind],
         [content, 'deleted', 'snapshot', false, 'fragment'],
       )
-      assert.deepEqual(recover(event).map((v) => v.body), [content])
+      assert.deepEqual(
+        recover(event).map((v) => v.body),
+        [content],
+      )
     }
   }
   assert.equal(recover(patch('*** Delete File: a.txt'), result()).length, 0)
@@ -270,12 +279,19 @@ test('the completed FileChange carries the actual content and absolute path', ()
     patch('*** Add File: a.txt\n+requested'),
     fileChange({ '/work/a.txt': { type: 'add', content: 'actual\n' } }),
     result('Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:'),
-    fileChange({ '/work/a.txt': { type: 'update', unified_diff: '@@ -1 +1 @@\n-actual\n+new\n' } }, 'completed', 'd'),
+    fileChange(
+      { '/work/a.txt': { type: 'update', unified_diff: '@@ -1 +1 @@\n-actual\n+new\n' } },
+      'completed',
+      'd',
+    ),
   )
-  assert.deepEqual(found.map((v) => [v.path, v.body, v.kind, v.proposed]), [
-    ['/work/a.txt', 'actual\n', 'snapshot', false],
-    ['/work/a.txt', 'new\n', 'replay', false],
-  ])
+  assert.deepEqual(
+    found.map((v) => [v.path, v.body, v.kind, v.proposed]),
+    [
+      ['/work/a.txt', 'actual\n', 'snapshot', false],
+      ['/work/a.txt', 'new\n', 'replay', false],
+    ],
+  )
 })
 test('an explicit failure beats a body, a pending proposal and a late generic success', () => {
   for (const status of ['failed', 'declined', 'cancelled']) {
@@ -306,7 +322,10 @@ test('JS-wrapped Codex calls are marked unconfirmed and never executed', () => {
   assert.equal(recover(c, result('Script error: failed', 'd')).length, 0)
 })
 test('an unavailable Codex tool never creates a candidate or advances the base', () => {
-  for (const output of ['unsupported custom tool call: apply_patch', 'unsupported function call: apply_patch']) {
+  for (const output of [
+    'unsupported custom tool call: apply_patch',
+    'unsupported function call: apply_patch',
+  ]) {
     for (const response of [output, [{ type: 'text', text: output }], JSON.stringify({ output })]) {
       const found = recover(
         patch('*** Add File: a.txt\n+first'),
@@ -316,7 +335,13 @@ test('an unavailable Codex tool never creates a candidate or advances the base',
         patch('*** Update File: a.txt\n@@\n-first\n+last'),
         result('Done!'),
       )
-      assert.deepEqual(found.map((v) => [v.kind, v.body]), [['snapshot', 'first\n'], ['replay', 'last\n']])
+      assert.deepEqual(
+        found.map((v) => [v.kind, v.body]),
+        [
+          ['snapshot', 'first\n'],
+          ['replay', 'last\n'],
+        ],
+      )
     }
   }
 })

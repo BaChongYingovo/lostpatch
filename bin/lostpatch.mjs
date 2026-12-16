@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util'
 import { hash, summary, searchMany, isMainThread } from '../src/search.mjs'
-import { resolve } from 'node:path'
+import { resolve, posix, win32 } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 import { example } from '../src/demo.mjs'
 import { scan } from '../src/stream.mjs'
-import { roots, logs, scanFile } from '../src/files.mjs'
+import { roots, logs, scanFile, backups, readBackup } from '../src/files.mjs'
 import { safe, matches, title, compare, removedParts } from '../src/present.mjs'
 
 const help = `LostPatch · Find older versions in local coding agent logs
@@ -13,11 +13,14 @@ const help = `LostPatch · Find older versions in local coding agent logs
   lostpatch --demo
   lostpatch cart.ts                        Search local logs by filename
   lostpatch src/cart.ts --from ./logs      Search one file or folder
+  lostpatch src/cart.ts --claude-backups   Check Claude backups by original path
   lostpatch cart.ts --show ID              Preview a candidate
   lostpatch cart.ts --show ID --part 1     First removed span from a fragment
   lostpatch cart.ts --save ID --out old.txt
 
 Repeat --from for multiple paths. Keep the same search flags for preview/save.
+--claude-backups checks only file-history folders, without reading transcripts.
+Give the exact original path. Relative paths start at the current directory.
 --json lists metadata only. --limit N changes how many rows are printed.
 --demo uses synthetic data only. Use -- before a name beginning with "-".
 
@@ -35,6 +38,7 @@ async function main() {
     allowPositionals: true,
     options: {
       demo: { type: 'boolean' },
+      'claude-backups': { type: 'boolean' },
       from: { type: 'string', multiple: true },
       show: { type: 'string' },
       save: { type: 'string' },
@@ -49,8 +53,10 @@ async function main() {
     console.log(help)
     return 0
   }
-  const q = positionals[0],
+  const backupMode = o['claude-backups'],
+    q = positionals[0],
     select = o.save ?? o.show
+  if (backupMode && o.demo) return fail('Use --claude-backups separately from --demo.')
   if (positionals.length > 1 || (!o.demo && !q) || q === '') return fail('Give one filename, or try --demo.')
   if (o.from && (o.demo || o.from.includes(''))) return fail('Choose --demo or a non-empty --from path.')
   if ((o.show != null && o.save != null) || (select != null && (o.json || !/^[a-f0-9]{12}$/.test(select))))
@@ -70,7 +76,7 @@ async function main() {
     ambiguous = false,
     zstd = false
   function accept(v) {
-    if (q && !matches(v.path, q)) return
+    if (q && !backupMode && !matches(v.path, q)) return
     const meta = summary(prefix, v)
     if (meta.id === select) {
       if (selected) ambiguous = true
@@ -100,6 +106,35 @@ async function main() {
       prefix = hash(log.name, 4)
       receive({ stats: await scan([log.data], accept) })
     }
+  } else if (backupMode) {
+    const path = /^(?:[a-z]:[\\/]|\\\\)/i.test(q)
+      ? win32.normalize(q)
+      : q.startsWith('/')
+        ? posix.normalize(q)
+        : resolve(q)
+    stats.backups = 0
+    const dirs = o.from?.map((dir) => resolve(dir))
+    for await (const entry of backups(dirs, hash(path, 16), () => stats.errors++)) {
+      prefix = hash(entry.path, 4)
+      if (select && !select.startsWith(prefix)) continue
+      try {
+        const data = await readBackup(entry)
+        accept({
+          ...data,
+          path,
+          source: 'Claude',
+          kind: 'snapshot',
+          reason: 'backup',
+          proposed: false,
+          line: 0,
+        })
+        stats.backups++
+      } catch {
+        stats.errors++
+      }
+    }
+    if (!o.json)
+      console.error('Backup matched by path hash only. Times are file modification times. Verify the text.')
   } else {
     for (const dir of o.from ?? roots())
       for await (const path of logs(dir, () => stats.errors++, !o.from)) visited.add(resolve(path))
@@ -156,8 +191,8 @@ async function main() {
     console.log(
       (o.demo ? 'LostPatch demo' : 'LostPatch') +
         ' · ' +
-        stats.logs +
-        ' logs · ' +
+        (backupMode ? stats.backups + ' backups' : stats.logs + ' logs') +
+        ' · ' +
         versions.length +
         ' candidates',
     )
@@ -184,7 +219,12 @@ async function main() {
       console.log(
         'Preview with ' + (o.demo ? 'lostpatch --demo' : 'the same search plus') + ' --show ' + pick.id,
       )
-    } else console.log('No match. Try just the filename, or --from PATH to select other logs.')
+    } else
+      console.log(
+        backupMode
+          ? 'No backup matched. Check the original absolute path, including case, and the file-history folder.'
+          : 'No match. Try just the filename, or --from PATH to select other logs.',
+      )
   }
   if (!versions.length && stats.errors) return 2
   return versions.length ? 0 : 1

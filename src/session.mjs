@@ -79,8 +79,7 @@ function codexResult(payload) {
   if (!str(summary)) return 'unknown'
   const exit = /^Exit code: (-?\d+)\b/.exec(summary)
   if (exit) return Number(exit[1]) === 0 ? 'yes' : 'no'
-  if (/^(?:unsupported (?:custom tool|function) call:|approval request failed\b)/im.test(summary))
-    return 'no'
+  if (/^(?:unsupported (?:custom tool|function) call:|approval request failed\b)/im.test(summary)) return 'no'
   if (
     /^(?:Script error:|.*(?:verification failed|failed to apply|apply_patch failed|aborted|rejected|patch failed|error:))/im.test(
       summary,
@@ -149,8 +148,7 @@ export class Session {
       this.record(v, 'snapshot', 'before', extra.originalFile)
     const base = this.bases.get(key)
     this.forget(key)
-    if (c.op === 'delete' && str(c.body) && !v.proposed)
-      return this.record(v, 'snapshot', 'deleted', c.body)
+    if (c.op === 'delete' && str(c.body) && !v.proposed) return this.record(v, 'snapshot', 'deleted', c.body)
     if (c.op === 'delete' || c.op === 'gap') return
     if (extra?.userModified || (str(extra?.content) && extra.content !== c.body)) {
       this.stats.skipped++
@@ -215,7 +213,10 @@ export class Session {
   // Read the outcome first. A later tool output describes the same operation.
   fileChange(id, event) {
     if (!str(id) || !id) return
-    if (event.success === false || ['failed', 'declined', 'cancelled', 'canceled', 'rejected', 'aborted'].includes(event.status)) {
+    const failed = ['failed', 'declined', 'cancelled', 'canceled', 'rejected', 'aborted'].includes(
+      event.status,
+    )
+    if (event.success === false || failed) {
       this.take(id)
       this.stats.failed++
       return

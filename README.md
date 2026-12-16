@@ -30,7 +30,7 @@ For your own files, download [LostPatch.html](https://github.com/BaChongYingovo/
 With Node and npm, search by the filename you remember. The first run downloads the tool from GitHub. Your logs stay local.
 
 ```sh
-npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.2.0" cart.ts
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.3.0" cart.ts
 ```
 
 For an offline machine, download [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs). Use Node 24 for all three formats. In the download directory, run the same search.
@@ -59,6 +59,17 @@ On Windows, `~` is your user folder. The CLI respects `CODEX_HOME` and `CLAUDE_C
 ## What if the agent deleted the entire file?
 
 Choose `coupon.ts` in the [example](https://bachongyingovo.github.io/lostpatch/). Codex recorded the text just before deleting it. Look for **Before delete** even if the file was never written during that session. [We tested this with two CLI builds](RECOVERY.md#a-file-the-agent-only-deleted). A shell deletion may leave no copy.
+
+## Claude Code log missing?
+
+Claude Code may still have local [checkpoints](https://code.claude.com/docs/en/checkpointing). Run this separate CLI search from the original project root, or use the exact original absolute path. The file itself can be gone.
+
+```sh
+node lostpatch.mjs src/cart.ts --claude-backups
+node lostpatch.mjs src/cart.ts --claude-backups --save ID --out cart.recovered.txt
+```
+
+This mode only checks `~/.claude/file-history/` (or `CLAUDE_CONFIG_DIR/file-history`). To search a copied store, add `--from /path/to/file-history`. The original path and its capitalization must match. Times are backup modification times. Verify the text. The naming convention is [an observed detail](DESIGN.md#claude-code-backup-lookup) that may change.
 
 ## Only a fragment survived?
 

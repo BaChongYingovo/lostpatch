@@ -28,6 +28,12 @@ File labels never authorize filesystem access. Each log gets its own session obj
 
 [replay.mjs](src/replay.mjs) parses a subset of Codex patches. It extracts literal strings from supported wrappers without evaluating expressions. It does not guess at dynamic content. The parser intentionally skips some shell writes, partial reads, non-text formats and incomplete patches. Unrecognized client formats may be ignored silently.
 
+## Claude Code backup lookup
+
+`--claude-backups` is an opt-in CLI mode. It reads no transcripts and uses the original absolute path supplied by the caller as a lookup key. It never opens the original file. On local checkpoints we observed a prefix equal to the first 16 hexadecimal digits of SHA-256 over the UTF-8 path, followed by `@v` and a version number. An [independent investigation](https://claudectl.space/blog/reading-claude-codes-own-state) reports the same convention. Claude Code documents [checkpoints](https://code.claude.com/docs/en/checkpointing), but this storage layout may change.
+
+The search enumerates only immediate session directories with UUID names under the chosen file-history root. It skips symlinks and rejects missing hard links. When the same file appears under several matching session directories, the CLI compares file identity and link count before reading it once. Only regular UTF-8 text up to 4 MiB is supported, including empty files. Paths are case-sensitive. A short path hash can collide, timestamps can change when copying files, and different sessions can contain the same version number. Review the result.
+
 ## Bounds
 
 Each JSONL row can occupy up to 16 MiB. An individual candidate is limited to 4,194,304 UTF-16 code units. Each session retains up to 8,000 current file bases within a 24 Mi code-unit budget. Older bases can be evicted. Zstandard input is decoded locally. Large archives may still consume substantial time and memory. Choose trusted local logs.

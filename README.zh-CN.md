@@ -112,6 +112,8 @@ node lostpatch.mjs tax.ts --save ID --part 1 --out tax.fragment.txt
 
 不同日志中的版本可以并排查看，重建时各自独立。明确失败或没有回执的调用会跳过。日志缺失的字节无法凭空找回，纯终端命令、二进制内容、已清理的会话都有可能无解。也请检查编辑器本地历史、Git 和备份。
 
+**找到想要的那一版了吗？** 欢迎[反馈找回结果](https://github.com/BaChongYingovo/lostpatch/issues/new?template=recovery-report.md)。只找回一部分、没有找到、看似找回但核对后发现不对，都值得告诉我们。反馈是公开的，请勿附上文件、日志或路径。
+
 ## 更多用法
 
 ```sh

@@ -114,6 +114,8 @@ Versions from separate logs may appear next to each other for comparison. Edits 
 
 LostPatch cannot recreate bytes that weren't recorded. It doesn't run shell history, evaluate JavaScript, recover deleted logs, reconstruct binaries, or guarantee an exact filesystem snapshot. Check your editor history, Git and backups too.
 
+**Did you get the version you needed?** [Tell us what happened](https://github.com/BaChongYingovo/lostpatch/issues/new?template=recovery-report.md). A partial recovery or a convincing wrong answer is useful to hear about too. The report is public. Leave out files, logs and paths.
+
 ## More options
 
 ```sh

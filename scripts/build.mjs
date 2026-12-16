@@ -5,6 +5,13 @@ const root = new URL('../', import.meta.url)
 const read = async (path) => (await readFile(new URL(path, root), 'utf8')).replaceAll('\r\n', '\n')
 const sha = (s) => createHash('sha256').update(s).digest('base64')
 const style = await read('web/style.css')
+// Inline the pinned MIT-licensed fallback. Restrict its existing maximum
+// decompression window to 32 MiB, including for concatenated frames.
+const license = await read('node_modules/fzstd/LICENSE')
+const upstream = await read('node_modules/fzstd/umd/index.js')
+const cap = '>' + 0x7fe00000 + '&&'
+if (upstream.split(cap).length !== 2) throw new Error('Review fzstd window limit before upgrading')
+const zstd = '/*! fzstd 0.1.1 (window capped at 32 MiB)\n'+license+'*/\n'+upstream.replace(cap,'>33554432&&')+';\n'
 const paths = [
   'src/replay.mjs',
   'src/session.mjs',
@@ -16,6 +23,7 @@ const paths = [
 ]
 const modules = await Promise.all(paths.map(read))
 const script =
+  zstd +
   "(()=>{\n'use strict'\n" +
   modules.map((s) => s.replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, '')).join('\n') +
   '\n})()'

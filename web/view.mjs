@@ -34,8 +34,8 @@ const words = {
     '在用户主目录中找会话文件。Mac 选择文件时按 ⌘⇧G，Windows 从 %USERPROFILE% 开始找。',
   ],
   guide2: [
-    'Choose one or more .jsonl files. Codex also has ~/.codex/archived_sessions/. If your browser cannot open .zstd, use the Node 24 command line version.',
-    '选择一份或多份 .jsonl 文件。Codex 也可能存在 ~/.codex/archived_sessions/。浏览器无法解压 .zstd 时，请用 Node 24 命令行版。',
+    'Choose one or more .jsonl or .jsonl.zstd files. Codex also has ~/.codex/archived_sessions/. For large archives use the Node 24 command line version.',
+    '选择一份或多份 .jsonl 或 .jsonl.zstd 文件。Codex 也可能存在 ~/.codex/archived_sessions/。大量日志请用 Node 24 命令行版。',
   ],
   guide3: [
     'Every selection replaces this view. Only recorded text can be recovered. Shell commands, missing logs and partial edits may leave no complete copy. Keep logs private.',
@@ -76,7 +76,7 @@ const words = {
   ],
   noTime: ['Unknown time', '时间未知'],
   empty: ['Empty file', '空文件'],
-  zstd: ['Use the CLI for compressed logs on this browser.', '此浏览器请使用命令行版读取压缩日志。'],
+  zstd: ['Compressed preview. Use the Node 24 CLI to verify Zstandard checksums.', '正在预览压缩日志。如需校验 Zstandard 校验和，请用 Node 24 命令行版。'],
   cap: ['Preview limit reached. Use the CLI for more results.', '已达到预览上限，请用命令行查看更多结果。'],
   errors: [
     'Some data was unreadable or unsupported. Results may be incomplete.',
@@ -289,6 +289,29 @@ function draw() {
   if (!rows.length) code.append(el('div', 'empty', t('empty')))
   if (rows.length > 2400 || (!diff && v.body.length > 200000)) code.append(el('div', 'empty', t('large')))
 }
+// Browser support for Zstandard varies. The bundled fallback never fetches
+// code and yields after small blocks so a new selection can cancel a scan.
+async function* inflate(chunks, signal) {
+  let ready = [], total = 0, buffered = 0
+  const stream = new globalThis.fzstd.Decompress((chunk) => {
+    total += chunk.length
+    buffered += chunk.length
+    if (total > 256 * 1024 * 1024 || buffered > 16 * 1024 * 1024) throw new RangeError('limit')
+    if (chunk.length) ready.push(chunk.slice())
+  })
+  for await (const buf of chunks) {
+    for (let pos = 0; pos < buf.length; pos += 16384) {
+      signal.throwIfAborted()
+      stream.push(buf.subarray(pos, pos + 16384))
+      yield* ready
+      ready = []
+      buffered = 0
+    }
+  }
+  stream.push(new Uint8Array(), true)
+  yield* ready
+}
+
 async function load(files) {
   active?.abort()
   const control = (active = new AbortController())
@@ -299,6 +322,9 @@ async function load(files) {
   current = countLogs = 0
   selected = $('filter').value = ''
   update()
+  $('desk').setAttribute('aria-busy', 'true')
+  $('desk').inert = true
+  $('lang').disabled = true
   notice(t('loading'))
   const input = files ?? example()
   let storage = 0,
@@ -315,7 +341,7 @@ async function load(files) {
           chunks = chunks.pipeThrough(new DecompressionStream('zstd'))
         } catch {
           warnings.add('zstd')
-          continue
+          chunks = inflate(chunks, signal)
         }
       }
     }
@@ -370,6 +396,9 @@ async function load(files) {
   )
   preferDiff = true
   update()
+  $('desk').inert = false
+  $('lang').disabled = false
+  $('desk').setAttribute('aria-busy', 'false')
 }
 $('filter').oninput = filter
 $('files').onchange = (e) => {

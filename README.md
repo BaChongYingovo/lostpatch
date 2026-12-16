@@ -20,7 +20,13 @@ For your own files, download [LostPatch.html](https://github.com/BaChongYingovo/
 
 ## Can't remember which session?
 
-Download [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs). Use Node 24 for all three formats. No packages or API key are needed. In the download directory, try the filename you remember.
+With Node and npm, search by the filename you remember. The first run downloads the tool from GitHub. Your logs stay local.
+
+```sh
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.1.1" cart.ts
+```
+
+For an offline machine, download [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs). Use Node 24 for all three formats. In the download directory, run the same search.
 
 ```sh
 node lostpatch.mjs cart.ts
@@ -41,7 +47,7 @@ A save refuses to overwrite an existing file. LostPatch never executes commands 
 | Claude Code | `~/.claude/projects/` | Original text from before an overwrite, full reads, writes and edits |
 | DeepSeek Harness | `~/.dsh/sessions/` | Numbered complete reads, writes and edits, including OPS and v4 Zstandard logs |
 
-On Windows, `~` is your user folder. The CLI respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The viewer needs browser support for Zstandard to open compressed logs. Use the CLI if your browser doesn't have it.
+On Windows, `~` is your user folder. The CLI respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The viewer includes a Zstandard fallback for browsers without native support. For large archives or frame checksum verification use the CLI.
 
 ## How much should I trust a result?
 
@@ -71,6 +77,7 @@ node lostpatch.mjs cart.ts --limit 100
 ```sh
 git clone https://github.com/BaChongYingovo/lostpatch.git
 cd lostpatch
+npm ci --ignore-scripts
 node --test
 node scripts/build.mjs
 node dist/lostpatch.mjs --demo

@@ -20,7 +20,13 @@ LostPatch 从 Codex、Claude Code 和 DeepSeek Harness 已有的本地记录里�
 
 ## 只记得文件名
 
-下载 [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs)，推荐使用 Node 24。在下载目录里运行下面这条命令，不需要安装依赖或配置 API 密钥。
+装有 Node 和 npm 时，直接搜你记得的文件名。首次运行从 GitHub 下载工具，日志留在本机。
+
+```sh
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.1.1" cart.ts
+```
+
+离线使用请下载 [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs)，推荐使用 Node 24。在下载目录里执行同样的搜索，不需要安装依赖或配置 API 密钥。
 
 ```sh
 node lostpatch.mjs cart.ts
@@ -41,7 +47,7 @@ node lostpatch.mjs cart.ts --save ID --out cart.recovered.txt
 | Claude Code | `~/.claude/projects/` | 覆盖前的原文、完整读取、写入和编辑 |
 | DeepSeek Harness | `~/.dsh/sessions/` | 完整的带行号读取、写入和编辑，含 OPS 和 v4 压缩日志 |
 
-Windows 的 `~` 代表用户主目录。命令行支持 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。浏览器不支持 Zstandard 时，请用命令行读取压缩日志。
+Windows 的 `~` 代表用户主目录。命令行支持 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。网页内置了备用解码器，浏览器不支持 Zstandard 也可以预览压缩日志。大量文件和压缩帧校验请用命令行版。
 
 ## 这些结果能信到什么程度
 

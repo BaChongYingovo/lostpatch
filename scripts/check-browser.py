@@ -74,6 +74,20 @@ def check(browser, width, locale):
     assert d.value.suggested_filename.endswith('.txt')
     find('#files').select_option(index=1)
     expect(find('#code')).to_contain_text('other')
+    # A DSH archive can consist of many separate Zstandard frames.
+    data=write('/book/answer.md','before 🪐\n')+write('/book/answer.md','after 🪐\n')
+    encode="""const z=require('node:zlib'),s=require('node:fs').readFileSync(0);
+    if (!z.zstdCompressSync) process.exit(3);
+    for (let i=0;i<s.length;i+=91)process.stdout.write(z.zstdCompressSync(s.subarray(i,i+91)))"""
+    compressed=subprocess.run(['node','-e',encode],input=data.encode(),capture_output=True)
+    if compressed.returncode!=3:
+        assert compressed.returncode==0
+        find('#picker').set_input_files(dict(name='demo.v4.jsonl.zstd',mimeType='application/zstd',buffer=compressed.stdout))
+        expect(find('#desk')).to_have_attribute('aria-busy','false')
+        expect(find('#versions button')).to_have_count(2)
+        expect(find('#code')).to_contain_text('after 🪐')
+        find('#versions button').nth(1).click()
+        expect(find('#code')).to_contain_text('before 🪐')
     find('#clear').click()
     expect(find('#clear')).to_be_hidden()
     expect(find('#versions button')).to_have_count(4)

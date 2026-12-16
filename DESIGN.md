@@ -33,9 +33,12 @@ Each JSONL row can occupy up to 16 MiB. An individual candidate is limited to 4,
 
 The browser lists up to 16,000 records with a 32 Mi code-unit display budget. Exact line comparisons are limited to small files. For larger files the viewer shortens previews and downloads the entire selected candidate. A fragment download still contains only that fragment.
 
+Browsers without a native Zstandard stream use [fzstd](https://github.com/101arrowz/fzstd) 0.1.1, pinned in the lockfile and bundled with its MIT notice. The build restricts its window to 32 MiB. The fallback limits output to 256 MiB per log and 16 MiB per input slice. It does not validate frame checksums. Use the Node 24 CLI for checksum verification. The CLI uses only Node built-ins.
+
 ## Reproduce the checks
 
 ```sh
+npm ci --ignore-scripts
 node --test
 node scripts/build.mjs
 node dist/lostpatch.mjs --demo --json

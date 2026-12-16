@@ -136,6 +136,67 @@ test('two live calls sharing an ID cannot borrow each other’s result', () => {
   for (const row of [write('A'), write('B'), finish(false), finish(true)]) session.line(JSON.stringify(row))
   assert.equal(out.length, 0)
 })
+
+test('1,000 nested desktop edits give the same versions as their recorded outcomes alone', () => {
+  const rand = generator(101)
+  const a = [],
+    b = []
+  const outer = new Session((v) => a.push(v))
+  const plain = new Session((v) => b.push(v))
+  const both = (row) => {
+    const s = JSON.stringify(row)
+    outer.line(s)
+    plain.line(s)
+  }
+  both({ type: 'session_meta', payload: { cwd: '/work' } })
+  const bases = new Map()
+  for (let i = 0; i < 1000; i++) {
+    const name = rand(7) + '/same.txt',
+      key = '/work/' + name
+    const old = bases.get(key),
+      next = 'value' + i
+    const failed = rand(4) === 0
+    const edit = old && rand(5) > 0
+    const change = edit
+      ? '*** Update File: ' + name + '\n@@\n-' + old + '\n+' + next
+      : '*** Add File: ' + name + '\n+' + next
+    const script =
+      'tools.apply_patch(' + JSON.stringify('*** Begin Patch\n' + change + '\n*** End Patch') + ')'
+    const op = edit
+      ? { type: 'update', unified_diff: '@@ -1 +1 @@\n-' + old + '\n+' + next + '\n' }
+      : { type: 'add', content: next + '\n' }
+    const id = 'call-' + i
+    outer.line(
+      JSON.stringify({
+        type: 'response_item',
+        payload: { type: 'custom_tool_call', name: 'exec', call_id: id, input: script },
+      }),
+    )
+    both({
+      type: 'event_msg',
+      payload: {
+        type: 'item_completed',
+        item: {
+          type: 'FileChange',
+          id: 'exec-' + i,
+          status: failed ? 'failed' : 'completed',
+          changes: { [key]: op },
+        },
+      },
+    })
+    outer.line(
+      JSON.stringify({
+        type: 'response_item',
+        payload: { type: 'custom_tool_call_output', call_id: id, output: 'Script completed' },
+      }),
+    )
+    if (!failed) bases.set(key, next)
+    assert.equal(a.length, b.length)
+    if (a.length) assert.equal(a.at(-1).body, b.at(-1).body)
+  }
+  const states = (items) => items.map(({ path, kind, body, proposed }) => [path, kind, body, proposed])
+  assert.deepEqual(states(a), states(b))
+})
 test('duplicate lines in a diff still reconstruct both inputs', () => {
   const rand = generator(17)
   const seq = () => Array.from({ length: rand(22) }, () => String(rand(4))).join('\n')

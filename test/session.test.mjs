@@ -245,6 +245,51 @@ const fileChange = (changes, status = 'completed', id = 'c') => ({
   type: 'event_msg',
   payload: { type: 'item_completed', item: { type: 'FileChange', id, status, changes } },
 })
+const wrap = (body, id = 'outer') =>
+  item({
+    type: 'custom_tool_call',
+    name: 'exec',
+    call_id: id,
+    input: 'await tools.apply_patch(' + JSON.stringify('*** Begin Patch\n' + body + '\n*** End Patch') + ')',
+  })
+test('an inner Codex event and its outer exec are one change even with different IDs', () => {
+  const rows = [{ type: 'session_meta', payload: { cwd: 'C:\\test' } }]
+  for (const [i, value] of ['mean', 'median', 'zero'].entries()) {
+    const old = ['', 'mean', 'median'][i]
+    const body = i
+      ? '*** Update File: draft.txt\n@@\n-' + old + '\n+' + value
+      : '*** Add File: draft.txt\n+' + value
+    const op = i
+      ? { type: 'update', unified_diff: '@@ -1 +1 @@\n-' + old + '\n+' + value + '\n' }
+      : { type: 'add', content: value + '\n' }
+    rows.push(
+      wrap(body),
+      fileChange({ 'C:\\test\\draft.txt': op }, 'completed', 'exec-' + i),
+      result('Script completed', 'outer'),
+    )
+  }
+  const found = recover(...rows)
+  assert.deepEqual(
+    found.map((v) => [v.body, v.proposed, v.kind]),
+    [
+      ['mean\n', false, 'snapshot'],
+      ['median\n', false, 'replay'],
+      ['zero\n', false, 'replay'],
+    ],
+  )
+})
+test('a nested event supersedes only the same path, including when an inner operation fails', () => {
+  const rows = [
+    { type: 'session_meta', payload: { cwd: '/work' } },
+    wrap('*** Add File: a.txt\n+proposal\n*** Add File: sub/a.txt\n+unconfirmed'),
+    fileChange({ '/work/a.txt': { type: 'add', content: 'ignored\n' } }, 'failed', 'exec-5'),
+    result('Script completed', 'outer'),
+  ]
+  assert.deepEqual(
+    recover(...rows).map((v) => [v.path, v.body, v.proposed]),
+    [['/work/sub/a.txt', 'unconfirmed\n', true]],
+  )
+})
 test('a completed Codex deletion can be the only record of a pre-existing file', () => {
   for (const content of ['private draft\r\n🌳', '', 'a\n']) {
     const changes = { '/work/a.txt': { type: 'delete', content } }

@@ -213,6 +213,15 @@ export class Session {
   // Read the outcome first. A later tool output describes the same operation.
   fileChange(id, event) {
     if (!str(id) || !id) return
+    // Desktop exec and its nested patch use different IDs. A native event
+    // supersedes pending guesses for its paths, even when the patch failed.
+    if (this.pending.size) {
+      const paths = new Set(Object.keys(event.changes ?? {}).map((p) => label(p, this.cwd)))
+      for (const entry of this.pending.values()) {
+        if (entry.wrapped)
+          entry.changes = entry.changes.filter((c) => !paths.has(label(c.path, entry.meta.cwd)))
+      }
+    }
     const failed = ['failed', 'declined', 'cancelled', 'canceled', 'rejected', 'aborted'].includes(
       event.status,
     )

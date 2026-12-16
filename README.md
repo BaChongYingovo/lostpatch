@@ -6,7 +6,14 @@
 
 LostPatch searches the local history that **Codex, Claude Code and DeepSeek Harness** already left behind. Pick an earlier version, see exactly what changed and save a separate text file. You can install it after the accident.
 
-[![Example showing the original cart calculation beside the return 0 that replaced it](assets/recovery.png)](https://bachongyingovo.github.io/lostpatch/)
+<a href="https://bachongyingovo.github.io/lostpatch/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/recovery.png">
+    <img src="assets/demo.gif" alt="Find the cart calculation that an agent replaced with return 0, compare it to a Codex patch and download the previous version.">
+  </picture>
+</a>
+
+[Watch the 18-second walkthrough](https://github.com/BaChongYingovo/lostpatch/releases/download/v0.1.1/LostPatch-en-US.mp4) · [Still image](assets/recovery.png)
 
 ## Try it without sharing a log
 

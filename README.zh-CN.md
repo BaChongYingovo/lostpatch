@@ -6,7 +6,14 @@
 
 LostPatch 从 Codex、Claude Code 和 DeepSeek Harness 已有的本地记录里查找旧稿。事故发生后才装也来得及。选中一个版本，核对差异，再另存副本。
 
-[![购物车结算逻辑被一行 return 0 覆盖，左侧可切换之前的版本](assets/recovery-zh.png)](https://bachongyingovo.github.io/lostpatch/)
+<a href="https://bachongyingovo.github.io/lostpatch/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/recovery-zh.png">
+    <img src="assets/demo-zh.gif" alt="购物车结算逻辑被一行 return 0 覆盖，从写入记录与补丁中找回旧稿并另存副本。">
+  </picture>
+</a>
+
+[下载 18 秒中文演示](https://github.com/BaChongYingovo/lostpatch/releases/download/v0.1.1/LostPatch-zh-CN.mp4) · [查看静态图](assets/recovery-zh.png)
 
 ## 先试一次
 

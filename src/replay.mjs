@@ -112,21 +112,24 @@ export function apply(text, patch) {
 }
 
 // The desktop client can record a literal patch inside a JavaScript tool call.
-// Extract data only. No JS interpreter, interpolation, variable lookup or shell.
+// Allow one adjacent const binding. No interpreter, interpolation or data flow.
 export function literals(script) {
   if (typeof script !== 'string' || script.length > 2 * LIMIT) return []
-  const calls = /\btools\.apply_patch\(\s*(String\.raw)?(["'`])/g
+  const calls =
+    /(?:\btools\.apply_patch\(\s*|^[ \t]*const\s+([a-zA-Z_]\w*)\s*=\s*)(String\.raw)?(["'`])(?=\s*\*{3} Begin Patch)/gm
+  const use =
+    /^(?:\s*;|[ \t]*\r?\n)\s*(?:const\s+\w+\s*=\s*|text\(\s*)?(?:await\s+)?tools\.apply_patch\(\s*([a-zA-Z_]\w*)\s*\)/
   const out = []
   for (let m; (m = calls.exec(script)); ) {
-    const quote = m[2],
-      raw = !!m[1]
+    const [, name, raw, quote] = m
     if (raw && quote !== '`') continue
     let s = '',
       i = calls.lastIndex
     for (; i < script.length; i++) {
       const ch = script[i]
       if (ch === quote) {
-        if (/^\s*\)/.test(script.slice(i + 1)) && s.trimStart().startsWith('*** Begin Patch')) out.push(s)
+        const tail = script.slice(i + 1)
+        if (name ? use.exec(tail)?.[1] === name : /^\s*\)/.test(tail)) out.push(s)
         break
       }
       if (quote === '`' && ch === '$' && script[i + 1] === '{') break

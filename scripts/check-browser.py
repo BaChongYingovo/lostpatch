@@ -55,6 +55,14 @@ def check(browser, width, locale):
     assert d.value.path().read_bytes()==before.encode()
     find('#filter').fill('tax.ts')
     expect(find('#status')).to_have_class('warn')
+    expect(find('#part')).to_be_visible()
+    expect(find('#code')).to_contain_text('return 5')
+    with page.expect_download() as piece:
+        find('#save').click()
+    assert piece.value.suggested_filename.endswith('.fragment.txt')
+    assert piece.value.path().read_bytes()==b'return 5'
+    find('#part').select_option('all')
+    expect(find('#code')).to_contain_text('return 0')
     find('#filter').fill('missing')
     expect(find('#save')).to_be_disabled()
     find('#picker').set_input_files([log(name,data) for name,data in demo])

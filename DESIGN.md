@@ -47,7 +47,7 @@ python scripts/pack-skill.py
 
 The optional final command packages the standalone CLI, MIT license and skill instructions. Python uses only its standard library.
 
-The seeded tests include 1,000 edit and patch round trips, 4,000 state transitions and 500 comparisons with repeated lines. They are bounded checks. They do not prove recovery on arbitrary transcripts.
+The seeded tests include 1,000 edit and patch round trips, 4,000 state transitions, 1,000 deleted-span examples and 500 comparisons with repeated lines. They are bounded checks. They do not prove recovery on arbitrary transcripts.
 
 With Playwright for Python and its Chromium browser already installed, run `python scripts/check-browser.py`. Set `BROWSER_CHANNEL=msedge` to use an installed Microsoft Edge. The smoke test runs offline, uses synthetic logs, checks two languages and four widths, and compares downloads byte for byte.
 

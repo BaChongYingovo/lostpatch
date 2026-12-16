@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { replace, apply, literals, parsePatch } from '../src/replay.mjs'
 import { Session } from '../src/session.mjs'
 import { difference, split } from '../web/diff.mjs'
+import { removedParts } from '../src/present.mjs'
 
 function generator(seed) {
   return (n) => {
@@ -113,5 +114,23 @@ test('duplicate lines in a diff still reconstruct both inputs', () => {
       d.filter((r) => r[0] !== 'del').map((r) => r[2]),
       split(b),
     )
+  }
+})
+
+test('deleted spans keep literal prefixes and never bridge unchanged lines (seed 57)', () => {
+  const rand = generator(57)
+  for (let i = 0; i < 1000; i++) {
+    const expected = Array.from({ length: 1 + rand(5) }, () =>
+      Array.from(
+        { length: 1 + rand(4) },
+        () => alphabet[rand(alphabet.length)] + alphabet[rand(alphabet.length)],
+      ).join('\n'),
+    )
+    const separator = ['\n@@\n', '\n unchanged\n', '\n+replacement\n'][rand(3)]
+    const body = '@@\n' + expected.map((text) => '-' + text.replaceAll('\n', '\n-')).join(separator)
+    assert.deepEqual(removedParts({ source: 'Codex', kind: 'fragment', body }), expected)
+    const edit = JSON.stringify(expected.map((before) => ({ before, after: 'else' })))
+    assert.deepEqual(removedParts({ source: 'DSH', kind: 'fragment', body: edit }), expected)
+    assert.deepEqual(removedParts({ source: 'Claude', kind: 'snapshot', body: edit }), [])
   }
 })

@@ -3,7 +3,7 @@ import { availableParallelism, freemem } from 'node:os'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { scanFile } from './files.mjs'
-import { matches } from './present.mjs'
+import { matches, removedParts } from './present.mjs'
 
 export { isMainThread }
 
@@ -12,7 +12,18 @@ export const hash = (s, n) => createHash('sha256').update(s).digest('hex').slice
 export function summary(prefix, v) {
   const { time, line, path, source, kind, reason, proposed, body } = v
   const id = prefix + hash(JSON.stringify([line, path, source, kind, reason, proposed, body]), 8)
-  return { id, time, line, path, source, kind, reason, proposed, bytes: Buffer.byteLength(body) }
+  return {
+    id,
+    time,
+    line,
+    path,
+    source,
+    kind,
+    reason,
+    proposed,
+    bytes: Buffer.byteLength(body),
+    removedParts: removedParts(v).length,
+  }
 }
 
 async function search(path, q) {

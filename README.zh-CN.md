@@ -30,7 +30,7 @@ LostPatch 从 Codex、Claude Code 和 DeepSeek Harness 已有的本地记录里�
 装有 Node 和 npm 时，直接搜你记得的文件名。首次运行从 GitHub 下载工具，日志留在本机。
 
 ```sh
-npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.1.1" cart.ts
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.2.0" cart.ts
 ```
 
 离线使用请下载 [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs)，推荐使用 Node 24。在下载目录里执行同样的搜索，不需要安装依赖或配置 API 密钥。
@@ -56,9 +56,20 @@ node lostpatch.mjs cart.ts --save ID --out cart.recovered.txt
 
 Windows 的 `~` 代表用户主目录。命令行支持 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。网页内置了备用解码器，浏览器不支持 Zstandard 也可以预览压缩日志。大量文件和压缩帧校验请用命令行版。
 
+## 找不到整份文件，还有机会找回几行吗？
+
+在示例里选择 `tax.ts`，切换「被删原文」和「原始改动」。前者可以单独保存旧代码 `return 5`，无需从 JSON 或补丁里手工剥离。
+
+```sh
+node lostpatch.mjs tax.ts --show ID --part 1
+node lostpatch.mjs tax.ts --save ID --part 1 --out tax.fragment.txt
+```
+
+每段连续删除的行或被替换的原文各有自己的编号，从 1 开始。互不相邻的片段不会被拼接。补丁无法证明最后一行是否以换行符结尾。去掉 `--part` 可以查看原始改动。
+
 ## 在 Codex 里使用
 
-可选的 [LostPatch 技能包](https://github.com/BaChongYingovo/lostpatch/releases/download/v0.1.1/lostpatch-skill.zip) 内置了同一个命令行程序。先查看[技能说明](SKILL.md)，再把压缩包中的 `lostpatch` 文件夹放进 Codex 技能目录，例如 `~/.agents/skills/`。如果已有同名安装，请先保留原版。新开一个会话，先用演示数据试用。
+可选的 [LostPatch 技能包](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch-skill.zip) 内置了同一个命令行程序。先查看[技能说明](SKILL.md)，再把压缩包中的 `lostpatch` 文件夹放进 Codex 技能目录，例如 `~/.agents/skills/`。如果已有同名安装，请先保留原版。新开一个会话，先用演示数据试用。
 
 > 用 $lostpatch 只查内置示例。找回 cart.ts 被覆盖前的版本，另存成一份新的文本文件，用补丁重建的结果核对一下。
 

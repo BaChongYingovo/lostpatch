@@ -67,6 +67,7 @@ aside h2 {padding:0 21px 9px;font-size:14px}
 .square {width:41px;padding:0;border:1px solid var(--line);flex-shrink:0}
 .square:hover {background:var(--paper)}
 .switchrow {padding:2px 23px 13px;flex-wrap:wrap}
+#part {width:auto;max-width:100%;font:inherit;font-size:14px;font-weight:600}
 .tabs {border-radius:8px;background:#eff2ee;padding:3px;gap:3px}
 .tabs button {font-size:13px;padding:5px 12px;border-radius:6px;color:var(--muted);font-weight:550}
 .tabs button[aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 3px #2222}

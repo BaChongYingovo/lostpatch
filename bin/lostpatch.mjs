@@ -6,7 +6,7 @@ import { writeFile } from 'node:fs/promises'
 import { example } from '../src/demo.mjs'
 import { scan } from '../src/stream.mjs'
 import { roots, logs, scanFile } from '../src/files.mjs'
-import { safe, matches, title, compare } from '../src/present.mjs'
+import { safe, matches, title, compare, removedParts } from '../src/present.mjs'
 
 const help = `LostPatch · Find older versions in local coding agent logs
 
@@ -14,6 +14,7 @@ const help = `LostPatch · Find older versions in local coding agent logs
   lostpatch cart.ts                        Search local logs by filename
   lostpatch src/cart.ts --from ./logs      Search one file or folder
   lostpatch cart.ts --show ID              Preview a candidate
+  lostpatch cart.ts --show ID --part 1     First removed span from a fragment
   lostpatch cart.ts --save ID --out old.txt
 
 Repeat --from for multiple paths. Keep the same search flags for preview/save.
@@ -37,6 +38,7 @@ async function main() {
       from: { type: 'string', multiple: true },
       show: { type: 'string' },
       save: { type: 'string' },
+      part: { type: 'string' },
       out: { type: 'string' },
       limit: { type: 'string' },
       json: { type: 'boolean' },
@@ -54,6 +56,8 @@ async function main() {
   if ((o.show != null && o.save != null) || (select != null && (o.json || !/^[a-f0-9]{12}$/.test(select))))
     return fail('Choose a single 12-character ID from the listing. --json is for lists only.')
   if ((o.save != null) != (o.out != null) || o.out === '') return fail('Use --save ID --out NEW_FILE.')
+  if (o.part != null && (!select || !/^[1-9]\d*$/.test(o.part)))
+    return fail('Use --part N with --show or --save. Numbering starts at 1.')
   const limit = Number(o.limit ?? (o.json ? 10000 : 30))
   if (!Number.isInteger(limit) || limit < 1 || limit > 10000) return fail('Use --limit 1 to 10000.')
 
@@ -123,7 +127,9 @@ async function main() {
     )
   if (select) {
     if (!selected || ambiguous) return fail('Version not uniquely available. List the original logs again.')
-    const { body, kind, proposed } = selected
+    const { kind, proposed } = selected
+    const body = o.part ? removedParts(selected)[Number(o.part) - 1] : selected.body
+    if (body == null) return fail('No such removed span in this version.')
     console.error(
       title(selected) + (proposed ? ' · unconfirmed' : '') + (kind === 'fragment' ? ' · fragment only' : ''),
     )
@@ -140,7 +146,7 @@ async function main() {
             : 'Cannot save this file. Check path and space.',
         )
       }
-      console.log('Saved a new copy · ' + selected.bytes + ' bytes. Review before using it.')
+      console.log('Saved a new copy · ' + Buffer.byteLength(body) + ' bytes. Review before using it.')
     }
     return 0
   }
@@ -164,6 +170,7 @@ async function main() {
         (v.kind + (v.proposed ? '?' : '')).padEnd(10),
         title(v).padEnd(12),
         safe(v.path),
+        ...(v.removedParts ? ['· ' + v.removedParts + ' removed span(s)'] : []),
       )
     }
     if (versions.length > list.length)
@@ -171,7 +178,7 @@ async function main() {
     if (list.some((v) => v.proposed))
       console.log('? = unconfirmed. A transcript can contain proposed changes that never ran.')
     if (list.some((v) => v.kind === 'fragment'))
-      console.log('Fragment = partial change only. Do not use it as a whole file.')
+      console.log('Fragment = partial change only. Add --part N to --show or --save for one removed span.')
     if (list.length) {
       const pick = o.demo ? (list.find((v) => v.reason === 'before') ?? list[0]) : list[0]
       console.log(

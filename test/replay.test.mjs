@@ -64,3 +64,25 @@ test('static patch text only, no execution or interpolation', () => {
   assert.deepEqual(literals('tools.apply_patch(`' + patch + '`.replace("ok","wrong"))'), [])
   assert.deepEqual(literals('tools.apply_patch("bad" + ' + JSON.stringify(patch) + ')'), [])
 })
+
+test('a directly bound patch literal can be read without running a script', () => {
+  const body = '*** Begin Patch\n*** Add File: demo.ts\n+hello\n*** End Patch'
+  const quoted = JSON.stringify(body)
+  for (const value of [quoted, '`' + body + '`', 'String.raw`' + body + '`']) {
+    assert.deepEqual(literals('const patch = ' + value + '; text(await tools.apply_patch(patch))'), [body])
+    assert.deepEqual(literals('const p=' + value + '\nconst r = await tools.apply_patch(p); text(r)'), [body])
+    for (const bad of [
+      'let p=' + value + '; tools.apply_patch(p)',
+      'const p=' + value + '; tools.apply_patch(other)',
+      'const p=' + value + '.replace("hello","x"); tools.apply_patch(p)',
+      'const p=' + value + '; { const p=get(); tools.apply_patch(p) }',
+      'const p=' + value + '; someCode(); tools.apply_patch(p)',
+      'const p=' + value + '; tools.apply_patch(p + "more")',
+    ])
+      assert.deepEqual(literals(bad), [])
+  }
+  assert.deepEqual(
+    literals('const p=`' + body.replace('hello', '${injected()}') + '`;tools.apply_patch(p)'),
+    [],
+  )
+})

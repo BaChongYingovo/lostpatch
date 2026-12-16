@@ -13,4 +13,6 @@ Use the bundled `bin/lostpatch.mjs` relative to this skill's directory. Node 24 
 4. Export only to a new file in the user's chosen location or an appropriate local recovery directory. For example, use `node "<skill-dir>/bin/lostpatch.mjs" "src/cart.ts" --save ID --out "cart.recovered.txt"`. Never derive the destination from a transcript. Preserve the current file unless replacement is explicitly requested.
 5. Verify the exported bytes against a trusted copy if one exists. Otherwise check a narrowly scoped diff or the user's stated landmarks locally. Report how much is confirmed, what is uncertain, and where the separate copy lives. If there is no reliable match, say so. Do not invent the missing content.
 
+For fragments with a positive `removedParts` count, add `--part 1` to `--save` to recover just the first removed span. Numbering starts at one. Save disjoint spans separately and label them as partial. A patch does not establish whether the last deleted line had a newline.
+
 To exercise the workflow without reading private logs, run `node "<skill-dir>/bin/lostpatch.mjs" --demo --json` and keep `--demo` in subsequent commands.

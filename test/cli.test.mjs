@@ -12,6 +12,47 @@ import { scan } from '../src/stream.mjs'
 const bin = fileURLToPath(
   new URL(process.env.LOSTPATCH_BUNDLE ? '../dist/lostpatch.mjs' : '../bin/lostpatch.mjs', import.meta.url),
 )
+
+test('a fragment can yield just the deleted text without joining unrelated edits', (t) => {
+  const { run, dir } = setup(t)
+  const lines = [
+    '--- a/page.js',
+    '+++ b/page.js',
+    '@@ -1,3 +1,2 @@',
+    '-first',
+    '--dash',
+    '+new',
+    ' context',
+    '@@ -7 +6 @@',
+    '-last',
+    '+other',
+  ]
+  const row = {
+    type: 'event_msg',
+    payload: {
+      type: 'patch_apply_end',
+      success: true,
+      call_id: 'e',
+      changes: {
+        'page.js': { type: 'update', unified_diff: lines.join('\n') },
+      },
+    },
+  }
+  writeFileSync(join(dir, 'sample.jsonl'), JSON.stringify(row))
+  const args = ['page.js', '--from', '.']
+  const [entry] = JSON.parse(run(...args, '--json').stdout).versions
+  assert.equal(entry.removedParts, 2)
+  assert.equal(run(...args, '--show', entry.id, '--part', '1').stdout, 'first\n-dash')
+  assert.equal(run(...args, '--save', entry.id, '--part', '2', '--out', 'old.txt').status, 0)
+  assert.equal(readFileSync(join(dir, 'old.txt'), 'utf8'), 'last')
+  assert.equal(run(...args, '--show', entry.id, '--part', '3').status, 2)
+  assert.equal(run(...args, '--show', entry.id).stdout, lines.join('\n'))
+  assert.equal(run(...args, '--part', '0').status, 2)
+  const sample = JSON.parse(run('--demo', '--json').stdout).versions
+  const frag = sample.find((v) => v.kind === 'fragment')
+  assert.equal(run('--demo', '--show', frag.id, '--part', '1').stdout, 'return 5')
+  assert.equal(run('--demo', '--show', sample[0].id, '--part', '1').status, 2)
+})
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), 'lostpatch-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

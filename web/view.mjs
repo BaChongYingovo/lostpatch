@@ -1,6 +1,6 @@
 import { example } from '../src/demo.mjs'
 import { scan } from '../src/stream.mjs'
-import { compare, safe, title } from '../src/present.mjs'
+import { compare, safe, title, removedParts } from '../src/present.mjs'
 import { difference, split } from './diff.mjs'
 
 const words = {
@@ -17,6 +17,9 @@ const words = {
   clear: ['Clear logs', '清空列表'],
   history: ['Version history', '历史版本'],
   save: ['Save a copy', '下载副本'],
+  savePiece: ['Save fragment', '下载片段'],
+  removed: ['Removed text', '被删原文'],
+  raw: ['Raw change', '原始改动'],
   plain: ['File', '原文'],
   diff: ['Changes', '对比'],
   copy: ['Copy text', '复制文本'],
@@ -76,7 +79,10 @@ const words = {
   ],
   noTime: ['Unknown time', '时间未知'],
   empty: ['Empty file', '空文件'],
-  zstd: ['Compressed preview. Use the Node 24 CLI to verify Zstandard checksums.', '正在预览压缩日志。如需校验 Zstandard 校验和，请用 Node 24 命令行版。'],
+  zstd: [
+    'Compressed preview. Use the Node 24 CLI to verify Zstandard checksums.',
+    '正在预览压缩日志。如需校验 Zstandard 校验和，请用 Node 24 命令行版。',
+  ],
   cap: ['Preview limit reached. Use the CLI for more results.', '已达到预览上限，请用命令行查看更多结果。'],
   errors: [
     'Some data was unreadable or unsupported. Results may be incomplete.',
@@ -187,12 +193,42 @@ function stamp(v, dates) {
   if (!v.time) return t('noTime')
   return (dates ? v.time.slice(0, 10) + ' · ' : '') + v.time.slice(11, 16) + ' UTC'
 }
+let partVersion,
+  parts = []
+function choosePart(v) {
+  const box = $('part')
+  const index = partVersion === v ? box.selectedIndex : 0
+  if (partVersion !== v) {
+    parts = removedParts(v)
+    partVersion = v
+  }
+  box.hidden = v?.kind !== 'fragment'
+  $('tabs').hidden = !box.hidden
+  $('save').querySelector('span').textContent = t(box.hidden ? 'save' : 'savePiece')
+  box.setAttribute('aria-label', t('removed'))
+  if (box.hidden) return
+  box.replaceChildren()
+  for (let i = 0; i < Math.min(500, parts.length); i++) {
+    const option = el('option', '', t('removed') + ' ' + (i + 1) + ' / ' + parts.length)
+    option.value = String(i)
+    box.append(option)
+  }
+  const raw = el('option', '', t('raw'))
+  raw.value = 'all'
+  box.append(raw)
+  box.selectedIndex = Math.max(index, 0)
+}
+function selectedText() {
+  const n = $('part').value
+  return parts[Number(n)] ?? chosen().body
+}
 function chosen() {
   return groups.get(selected)?.[current]
 }
 function draw() {
   const list = groups.get(selected) ?? [],
     v = list[current]
+  choosePart(v)
   const history = $('versions')
   const dates = new Set(list.map((x) => x.time.slice(0, 10))).size > 1
   history.replaceChildren()
@@ -264,7 +300,7 @@ function draw() {
         : v.reason === 'read' || v.reason === 'before'
           ? v.reason
           : v.kind
-  $('status').textContent = t(msg)
+  $('status').textContent = t(msg) + (msg === 'fragment' && v.proposed ? ' ' + t('proposed') : '')
   $('status').className = msg === 'fragment' || v.proposed ? 'warn' : ''
   $('source').textContent = safe(v.log) + ' #' + v.line
   if (diff) {
@@ -272,7 +308,7 @@ function draw() {
       minus = rows.filter((r) => r[0] === 'del').length
     $('delta').textContent = plus + minus ? t('older') + '   +' + plus + '  −' + minus : t('same')
   } else {
-    rows = split(v.body.slice(0, 200000)).map((s, i) => ['', i + 1, s])
+    rows = split(selectedText().slice(0, 200000)).map((s, i) => ['', i + 1, s])
     $('delta').textContent = tooBig ? t('limited') : v === latest ? t('current') : stamp(v, dates)
   }
   const container = el('div', 'lines')
@@ -287,12 +323,15 @@ function draw() {
   }
   code.append(container)
   if (!rows.length) code.append(el('div', 'empty', t('empty')))
-  if (rows.length > 2400 || (!diff && v.body.length > 200000)) code.append(el('div', 'empty', t('large')))
+  if (rows.length > 2400 || (!diff && selectedText().length > 200000))
+    code.append(el('div', 'empty', t('large')))
 }
 // Browser support for Zstandard varies. The bundled fallback never fetches
 // code and yields after small blocks so a new selection can cancel a scan.
 async function* inflate(chunks, signal) {
-  let ready = [], total = 0, buffered = 0
+  let ready = [],
+    total = 0,
+    buffered = 0
   const stream = new globalThis.fzstd.Decompress((chunk) => {
     total += chunk.length
     buffered += chunk.length
@@ -401,6 +440,7 @@ async function load(files) {
   $('desk').setAttribute('aria-busy', 'false')
 }
 $('filter').oninput = filter
+$('part').onchange = draw
 $('files').onchange = (e) => {
   selected = e.target.value
   current = 0
@@ -429,7 +469,7 @@ $('picker').onchange = (e) => {
 $('clear').onclick = () => load()
 $('copy').onclick = async () => {
   try {
-    await navigator.clipboard.writeText(chosen().body)
+    await navigator.clipboard.writeText(selectedText())
     tell(t('copied'))
   } catch {
     tell(t('noCopy'))
@@ -438,7 +478,7 @@ $('copy').onclick = async () => {
 $('save').onclick = () => {
   const v = chosen()
   const a = el('a')
-  a.href = URL.createObjectURL(new Blob([v.body], { type: 'text/plain;charset=utf-8' }))
+  a.href = URL.createObjectURL(new Blob([selectedText()], { type: 'text/plain;charset=utf-8' }))
   a.download =
     'lostpatch-' +
     shortName(v.path)

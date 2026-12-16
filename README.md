@@ -30,7 +30,7 @@ For your own files, download [LostPatch.html](https://github.com/BaChongYingovo/
 With Node and npm, search by the filename you remember. The first run downloads the tool from GitHub. Your logs stay local.
 
 ```sh
-npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.1.1" cart.ts
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.2.0" cart.ts
 ```
 
 For an offline machine, download [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs). Use Node 24 for all three formats. In the download directory, run the same search.
@@ -56,9 +56,20 @@ A save refuses to overwrite an existing file. LostPatch never executes commands 
 
 On Windows, `~` is your user folder. The CLI respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The viewer includes a Zstandard fallback for browsers without native support. For large archives or frame checksum verification use the CLI.
 
+## Only a fragment survived?
+
+You might still have the exact lines the agent removed. In the example, choose `tax.ts`. Switch between **Removed text** and **Raw change**. The former lets you save just `return 5` without copying the replacement or JSON metadata.
+
+```sh
+node lostpatch.mjs tax.ts --show ID --part 1
+node lostpatch.mjs tax.ts --save ID --part 1 --out tax.fragment.txt
+```
+
+Each continuous run of removed lines or literal edit has its own number. Nonadjacent pieces stay separate. A patch cannot tell us whether its last removed line ended with a newline. Omit `--part` to get the raw change.
+
 ## Use it from Codex
 
-The optional [LostPatch skill](https://github.com/BaChongYingovo/lostpatch/releases/download/v0.1.1/lostpatch-skill.zip) bundles the same CLI. Review [its instructions](SKILL.md), then extract the `lostpatch` directory into a Codex skills folder such as `~/.agents/skills/`. Keep an existing installation if you already have one. Start a new session and try the sample first.
+The optional [LostPatch skill](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch-skill.zip) bundles the same CLI. Review [its instructions](SKILL.md), then extract the `lostpatch` directory into a Codex skills folder such as `~/.agents/skills/`. Keep an existing installation if you already have one. Start a new session and try the sample first.
 
 > Use $lostpatch on the built-in demo only. Find the version of cart.ts before it was overwritten. Save a new text copy and verify it against the patch replay.
 

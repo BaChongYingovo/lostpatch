@@ -1,5 +1,5 @@
 // Inline our own modules so the viewer also works as a file:// download.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 const root = new URL('../', import.meta.url)
 const read = async (path) => (await readFile(new URL(path, root), 'utf8')).replaceAll('\r\n', '\n')
@@ -11,7 +11,12 @@ const license = await read('node_modules/fzstd/LICENSE')
 const upstream = await read('node_modules/fzstd/umd/index.js')
 const cap = '>' + 0x7fe00000 + '&&'
 if (upstream.split(cap).length !== 2) throw new Error('Review fzstd window limit before upgrading')
-const zstd = '/*! fzstd 0.1.1 (window capped at 32 MiB)\n'+license+'*/\n'+upstream.replace(cap,'>33554432&&')+';\n'
+const zstd =
+  '/*! fzstd 0.1.1 (window capped at 32 MiB)\n' +
+  license +
+  '*/\n' +
+  upstream.replace(cap, '>33554432&&') +
+  ';\n'
 const paths = [
   'src/replay.mjs',
   'src/session.mjs',
@@ -35,6 +40,7 @@ const page = (await read('web/index.html'))
   .replace('@STYLE@', () => style)
   .replace('@SCRIPT@', () => script)
 await mkdir(new URL('dist/', root), { recursive: true })
+await copyFile(new URL('assets/recovery.png', root), new URL('dist/preview.png', root))
 await writeFile(new URL('dist/index.html', root), page)
 // The CLI build retains only Node imports. Workers run this same file.
 const cliParts = await Promise.all(
@@ -47,8 +53,11 @@ const body = cliParts
 const cli = ['#!/usr/bin/env node', ...imports, body].join('\n')
 await writeFile(new URL('dist/lostpatch.mjs', root), cli, { mode: 0o755 })
 await writeFile(new URL('dist/LostPatch.html', root), page)
-const checksum = (name,text) => createHash('sha256').update(text).digest('hex')+'  '+name+'\n'
-await writeFile(new URL('dist/SHA256SUMS', root), checksum('LostPatch.html',page)+checksum('lostpatch.mjs',cli))
+const checksum = (name, text) => createHash('sha256').update(text).digest('hex') + '  ' + name + '\n'
+await writeFile(
+  new URL('dist/SHA256SUMS', root),
+  checksum('LostPatch.html', page) + checksum('lostpatch.mjs', cli),
+)
 console.log(
   'Built dist/index.html and dist/lostpatch.mjs · ' +
     Buffer.byteLength(page) +

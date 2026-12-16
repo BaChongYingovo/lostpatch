@@ -45,6 +45,24 @@ export function example() {
       payload: { type: 'custom_tool_call_output', call_id: 'p1', output: 'Done!' },
     },
     {
+      type: 'event_msg',
+      timestamp: ts(15),
+      payload: {
+        type: 'item_completed',
+        item: {
+          type: 'FileChange',
+          id: 'coupon',
+          status: 'completed',
+          changes: {
+            [cwd + '/src/coupon.ts']: {
+              type: 'delete',
+              content: 'export const coupon = (price: number) => Math.max(0, price - 10)\n',
+            },
+          },
+        },
+      },
+    },
+    {
       type: 'response_item',
       timestamp: ts(17),
       payload: {

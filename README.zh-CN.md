@@ -50,11 +50,15 @@ node lostpatch.mjs cart.ts --save ID --out cart.recovered.txt
 
 | 工具 | 默认位置 | 可能留下的内容 |
 | --- | --- | --- |
-| Codex | `~/.codex/sessions/` 和 `~/.codex/archived_sessions/` | 新增文件的正文、修改片段和补丁结果 |
+| Codex | `~/.codex/sessions/` 和 `~/.codex/archived_sessions/` | 新增文件的正文、修改片段，有时还包括删除前的原文 |
 | Claude Code | `~/.claude/projects/` | 覆盖前的原文、完整读取、写入和编辑 |
 | DeepSeek Harness | `~/.dsh/sessions/` | 完整的带行号读取、写入和编辑，含 OPS 和 v4 压缩日志 |
 
 Windows 的 `~` 代表用户主目录。命令行支持 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。网页内置了备用解码器，浏览器不支持 Zstandard 也可以预览压缩日志。大量文件和压缩帧校验请用命令行版。
+
+## 整个文件都删了呢？
+
+在[示例](https://bachongyingovo.github.io/lostpatch/)里选 `coupon.ts`，可以看到「删除前」。即使文件在本次会话开始前就已存在，Codex 删除时也可能记下全文。我们用[两版 CLI 做了实测](RECOVERY.md#a-file-the-agent-only-deleted)。通过终端命令删除的文件可能没有这份记录。
 
 ## 找不到整份文件，还有机会找回几行吗？
 

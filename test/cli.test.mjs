@@ -90,6 +90,12 @@ test('demo uses no private logs, changes no files, and labels incomplete edits',
   assert.equal(out.status, 0, out.stderr)
   const v = JSON.parse(out.stdout).versions
   assert.equal(v.filter((x) => x.kind === 'fragment').length, 1)
+  const deleted = v.find((version) => version.reason === 'deleted')
+  assert.equal(deleted.path, '/demo/orbit/src/coupon.ts')
+  assert.equal(deleted.proposed, false)
+  const restored = run('--demo', 'coupon.ts', '--show', deleted.id)
+  assert.match(restored.stderr, /Before delete/)
+  assert.equal(restored.stdout, 'export const coupon = (price: number) => Math.max(0, price - 10)\n')
   assert.deepEqual(readdirSync(dir), [])
   assert.equal(run('--demo', '--from', '.').status, 2)
 })

@@ -50,3 +50,19 @@ node lostpatch.mjs lp-forecast-demo.mjs --save ID --out median.txt
 Use the ID from your own listing. If this client wrote its changes through a shell command, pruned the logs, or never recorded the base, results will differ. You can also run `node lostpatch.mjs --demo` to try a separate built-in example without starting a coding agent.
 
 This controlled recovery from one real log cannot establish a success rate. A shell edit or a human edit between recorded patches can make a replay silently stale.
+
+## A file the agent only deleted
+
+We created an untracked 44-byte UTF-8 file **before** starting Codex CLI. The CLI then created and edited a second file, and deleted the first. A loopback test server supplied fixed tool calls. Codex CLI executed them and wrote its own session logs. No model evaluated the results.
+
+We ran this exercise with Codex CLI `0.171.0` and `0.178.0-alpha.5` on Windows. Each successful run produced three reference states. Seven other runs failed to make the requested edits, including cases where the tool was unavailable or writing was blocked.
+
+| Same nine logs, queried for both files | v0.2.0 | Updated parser |
+| --- | ---: | ---: |
+| Exported versions that matched the independent SHA-256, out of six | 4 | 6 |
+| Of those, files that existed before the session and were deleted | 0 | 2 |
+| Candidates from seven unsuccessful runs, including unconfirmed ones | 9 | 0 |
+
+For these clients the crucial record was `item_completed` with a `FileChange` item. Both a failed and a successful deletion could contain the **same** file body. LostPatch checks the outcome and uses the recorded text only for a confirmed deletion. Codex's [file change types](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs) and [history policy](https://github.com/openai/codex/blob/main/codex-rs/rollout/src/policy.rs) may evolve.
+
+To try this format without deleting anything, choose `coupon.ts` in the [example](https://bachongyingovo.github.io/lostpatch/) or run `node lostpatch.mjs --demo coupon.ts`. The sample contains one invented deletion event. A shell command that removes a file may leave no such text.

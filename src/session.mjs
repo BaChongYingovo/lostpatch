@@ -77,6 +77,10 @@ function codexResult(payload) {
   const summary = Array.isArray(v) ? v.map((x) => x?.text).join('\n') : (v?.output ?? raw)
   if (v?.metadata?.exit_code != null) return v.metadata.exit_code === 0 ? 'yes' : 'no'
   if (!str(summary)) return 'unknown'
+  const exit = /^Exit code: (-?\d+)\b/.exec(summary)
+  if (exit) return Number(exit[1]) === 0 ? 'yes' : 'no'
+  if (/^(?:unsupported (?:custom tool|function) call:|approval request failed\b)/im.test(summary))
+    return 'no'
   if (
     /^(?:Script error:|.*(?:verification failed|failed to apply|apply_patch failed|aborted|rejected|patch failed|error:))/im.test(
       summary,
@@ -107,11 +111,12 @@ export class Session {
   }
   record(meta, kind, reason, body) {
     if (!str(body) || body.length > LIMIT) {
+      if (kind !== 'fragment') this.forget(meta.key)
       this.stats.skipped++
       return
     }
     const version = { ...meta, kind, reason, body }
-    if (kind !== 'fragment') {
+    if (kind !== 'fragment' && reason !== 'deleted') {
       this.forget(meta.key)
       while (this.units + body.length > LIMIT * 6 || this.bases.size >= 8000)
         this.forget(this.bases.keys().next().value)
@@ -144,6 +149,8 @@ export class Session {
       this.record(v, 'snapshot', 'before', extra.originalFile)
     const base = this.bases.get(key)
     this.forget(key)
+    if (c.op === 'delete' && str(c.body) && !v.proposed)
+      return this.record(v, 'snapshot', 'deleted', c.body)
     if (c.op === 'delete' || c.op === 'gap') return
     if (extra?.userModified || (str(extra?.content) && extra.content !== c.body)) {
       this.stats.skipped++
@@ -204,24 +211,37 @@ export class Session {
     for (const c of entry.changes) this.change(entry.meta, c, c.op === 'read' ? extra?.file : extra)
   }
 
+  // Both Codex history formats can include text even on a failed delete.
+  // Read the outcome first. A later tool output describes the same operation.
+  fileChange(id, event) {
+    if (!str(id) || !id) return
+    if (event.success === false || ['failed', 'declined', 'cancelled', 'canceled', 'rejected', 'aborted'].includes(event.status)) {
+      this.take(id)
+      this.stats.failed++
+      return
+    }
+    const confirmed = event.success === true || event.status === 'completed'
+    const changes = []
+    for (const [path, op] of Object.entries(event.changes ?? {})) {
+      if (op?.type === 'add' && str(op.content)) changes.push({ op: 'write', path, body: op.content })
+      else if (op?.type === 'update' && str(op.unified_diff))
+        changes.push({ op: 'patch', path, body: op.unified_diff, move: op.move_path })
+      else if (op?.type === 'delete') changes.push({ op: 'delete', path, body: op.content })
+      else changes.push({ op: 'gap', path })
+    }
+    if (changes.length) {
+      this.take(id)
+      this.queue(id, 'Codex', changes)
+    }
+    this.complete(id, 'Codex', confirmed ? 'yes' : 'unknown')
+  }
+
   codex(p) {
     if (!p) return
     const id = p.call_id
-    if (p.type === 'patch_apply_end') {
-      if (p.success === false) return this.complete(id, 'Codex', 'no')
-      const changes = []
-      for (const [path, op] of Object.entries(p.changes ?? {})) {
-        if (op?.type === 'add' && str(op.content)) changes.push({ op: 'write', path, body: op.content })
-        if (op?.type === 'update' && str(op.unified_diff))
-          changes.push({ op: 'patch', path, body: op.unified_diff, move: op.move_path })
-        if (op?.type === 'delete') changes.push({ op: 'delete', path })
-      }
-      if (changes.length) {
-        this.take(id)
-        this.queue(id, 'Codex', changes)
-      }
-      return this.complete(id, 'Codex', p.success === true ? 'yes' : 'unknown')
-    }
+    if (p.type === 'patch_apply_end') return this.fileChange(id, p)
+    if (p.type === 'item_completed' && p.item?.type === 'FileChange')
+      return this.fileChange(p.item.id, p.item)
     if (p.type === 'custom_tool_call_output' || p.type === 'function_call_output') {
       if (this.pending.has(id)) this.complete(id, 'Codex', codexResult(p))
       return

@@ -37,6 +37,7 @@ export function title(v) {
     {
       read: 'Full read',
       before: 'Before write',
+      deleted: 'Before delete',
       write: 'Full write',
       patch: 'Patch replay',
       edit: 'Edit replay',

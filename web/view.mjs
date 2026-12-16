@@ -73,6 +73,7 @@ const words = {
   snapshot: ['Full text recorded in a write.', '来自完整写入记录。'],
   read: ['Captured by a read. Line endings may differ.', '来自完整读取，换行格式可能不同。'],
   before: ['Original text just before the overwrite.', '被覆盖前的原文。'],
+  deleted: ['Text recorded by Codex before deleting this file.', 'Codex 删除该文件前记录的原文。'],
   replay: [
     'Rebuilt from edits. Check for changes outside the log.',
     '根据编辑记录重建，请核对日志之外的改动。',
@@ -94,6 +95,7 @@ const words = {
       read: '完整读取',
       write: '完整写入',
       before: '覆盖前',
+      deleted: '删除前',
       patch: '补丁重建',
       edit: '编辑重建',
       missing: '缺失原稿',
@@ -297,7 +299,7 @@ function draw() {
       ? 'fragment'
       : v.proposed
         ? 'proposed'
-        : v.reason === 'read' || v.reason === 'before'
+        : v.reason === 'read' || v.reason === 'before' || v.reason === 'deleted'
           ? v.reason
           : v.kind
   $('status').textContent = t(msg) + (msg === 'fragment' && v.proposed ? ' ' + t('proposed') : '')

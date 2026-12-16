@@ -50,11 +50,15 @@ A save refuses to overwrite an existing file. LostPatch never executes commands 
 
 | Source | Default location | What can be present |
 | --- | --- | --- |
-| Codex | `~/.codex/sessions/` and `~/.codex/archived_sessions/` | Add-file bodies, update hunks and patch results |
+| Codex | `~/.codex/sessions/` and `~/.codex/archived_sessions/` | Add-file bodies, edits and sometimes the text before a deletion |
 | Claude Code | `~/.claude/projects/` | Original text from before an overwrite, full reads, writes and edits |
 | DeepSeek Harness | `~/.dsh/sessions/` | Numbered complete reads, writes and edits, including OPS and v4 Zstandard logs |
 
 On Windows, `~` is your user folder. The CLI respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The viewer includes a Zstandard fallback for browsers without native support. For large archives or frame checksum verification use the CLI.
+
+## What if the agent deleted the entire file?
+
+Choose `coupon.ts` in the [example](https://bachongyingovo.github.io/lostpatch/). Codex recorded the text just before deleting it. Look for **Before delete** even if the file was never written during that session. [We tested this with two CLI builds](RECOVERY.md#a-file-the-agent-only-deleted). A shell deletion may leave no copy.
 
 ## Only a fragment survived?
 

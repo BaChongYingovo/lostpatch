@@ -12,7 +12,7 @@ Suppose a log contains an edit replacing `price` with `total`. The file is gone.
 | Full write, supported complete read or Claude before-image | Store a text candidate for that source and path |
 | Unique literal edit or matching patch | Apply against that base, then keep the derived candidate |
 | Ambiguous, overlapping or missing edit context | Emit a fragment and forget that base |
-| Successful deletion | Forget the base and retain the earlier timeline |
+| Successful Codex deletion with recorded text | Offer the text from just before deletion. Forget the base even when no text survives. |
 | Unconfirmed patch within a JavaScript wrapper | Flag the candidate and all descendants until a new snapshot |
 
 File labels never authorize filesystem access. Each log gets its own session object. The viewer can group identical absolute labels across logs to compare them. Two machines may have the same labels. Check the source log and line before using a version.
@@ -22,6 +22,7 @@ File labels never authorize filesystem access. Each log gets its own session obj
 - The text `aa` occurs twice in `aaa` when overlaps count. A single replacement is ambiguous.
 - A hunk anchored to `target()` might uniquely match a different function in a stale base. A missing anchor blocks replay.
 - Two live calls may share an identifier in a malformed transcript. Drop the pending chain instead of assigning the first result to the second call.
+- Codex can record complete file content even when a deletion fails. Check the outcome before treating the content as a version. A completed file change can arrive between the original request and the generic tool output. Count it once.
 - A terminal or human edit can happen between two successful recorded edits without touching their context. Both patches can apply cleanly and the reconstruction can still be stale. No parser can infer the unrecorded edit from these events alone.
 - A read can omit the last newline or normalize CRLF. A text match does not necessarily imply byte identity.
 
@@ -47,7 +48,7 @@ python scripts/pack-skill.py
 
 The optional final command packages the standalone CLI, MIT license and skill instructions. Python uses only its standard library.
 
-The seeded tests include 1,000 edit and patch round trips, 4,000 state transitions, 1,000 deleted-span examples and 500 comparisons with repeated lines. They are bounded checks. They do not prove recovery on arbitrary transcripts.
+The seeded tests include 1,000 edit and patch round trips, 4,000 state transitions, 1,000 Codex deletion cases, 1,000 deleted-span examples and 500 comparisons with repeated lines. They are bounded checks. They do not prove recovery on arbitrary transcripts.
 
 With Playwright for Python and its Chromium browser already installed, run `python scripts/check-browser.py`. Set `BROWSER_CHANNEL=msedge` to use an installed Microsoft Edge. The smoke test runs offline, uses synthetic logs, checks two languages and four widths, and compares downloads byte for byte.
 

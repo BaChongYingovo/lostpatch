@@ -63,6 +63,14 @@ def check(browser, width, locale):
     assert piece.value.path().read_bytes()==b'return 5'
     find('#part').select_option('all')
     expect(find('#code')).to_contain_text('return 0')
+    find('#filter').fill('coupon.ts')
+    expect(find('#versions button')).to_have_count(1)
+    expect(find('#versions b')).to_have_text('Before delete' if locale.startswith('zh') else '删除前')
+    expect(find('#status')).to_contain_text('Codex')
+    expect(find('#part')).to_be_hidden()
+    with page.expect_download() as recovered:
+        find('#save').click()
+    assert recovered.value.path().read_bytes()==b'export const coupon = (price: number) => Math.max(0, price - 10)\n'
     find('#filter').fill('missing')
     expect(find('#save')).to_be_disabled()
     find('#picker').set_input_files([log(name,data) for name,data in demo])

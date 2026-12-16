@@ -3,10 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-jl9VT0OtQLECn8eT6aBXc9Sw4ehCHggXj9Czjz4ALsU='; script-src 'sha256-POubnb2V6mNyJ0o71whFNMH5b10uswK/fTecQXqGTBU='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-bQ9iZl4Jvjfb8uoicVZLFaACUXjBJo02Azw4Ks9uxe8='; script-src 'sha256-hdgLb1Uo+JuH9NqmfS74yXEweTxm4HfCKfYrMoN14ms='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Find earlier file versions in local Codex, Claude Code and DeepSeek Harness sessions. No uploads.">
-<title>LostPatch · Recover code from agent logs</title>
+<title>LostPatch · Find overwritten code in Codex and Claude Code logs</title>
+<meta property="og:title" content="LostPatch · Find the code your agent overwrote">
+<meta property="og:type" content="website">
+<meta property="og:description" content="Search existing Codex, Claude Code and DSH logs. Compare versions and save a copy, even if you forgot to commit.">
+<meta property="og:image" content="https://bachongyingovo.github.io/lostpatch/preview.png">
+<meta property="og:image:alt" content="Comparing a lost cart calculation with the code that replaced it">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23fac34a' rx='12'/%3E%3Cpath d='M8 19h22a10 10 0 010 20H17M18 9 8 19l10 10' fill='none' stroke='%23252a24' stroke-width='5'/%3E%3C/svg%3E">
 <style>:root {
   color-scheme: light;
@@ -77,6 +83,7 @@ aside h2 {padding:0 21px 9px;font-size:14px}
 .square {width:41px;padding:0;border:1px solid var(--line);flex-shrink:0}
 .square:hover {background:var(--paper)}
 .switchrow {padding:2px 23px 13px;flex-wrap:wrap}
+#part {width:auto;max-width:100%;font:inherit;font-size:14px;font-weight:600}
 .tabs {border-radius:8px;background:#eff2ee;padding:3px;gap:3px}
 .tabs button {font-size:13px;padding:5px 12px;border-radius:6px;color:var(--muted);font-weight:550}
 .tabs button[aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 3px #2222}
@@ -209,7 +216,8 @@ dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
         <button class="save" id="save"><svg><use href="#down"/></svg><span data-t="save"></span></button>
       </div>
       <div class="switchrow">
-        <div class="tabs">
+        <select id="part" hidden></select>
+        <div class="tabs" id="tabs">
           <button id="diff" data-t="diff"></button>
           <button id="plain" data-t="plain"></button>
         </div>
@@ -379,21 +387,24 @@ function apply(text, patch) {
 }
 
 // The desktop client can record a literal patch inside a JavaScript tool call.
-// Extract data only. No JS interpreter, interpolation, variable lookup or shell.
+// Allow one adjacent const binding. No interpreter, interpolation or data flow.
 function literals(script) {
   if (typeof script !== 'string' || script.length > 2 * LIMIT) return []
-  const calls = /\btools\.apply_patch\(\s*(String\.raw)?(["'`])/g
+  const calls =
+    /(?:\btools\.apply_patch\(\s*|^[ \t]*const\s+([a-zA-Z_]\w*)\s*=\s*)(String\.raw)?(["'`])(?=\s*\*{3} Begin Patch)/gm
+  const use =
+    /^(?:\s*;|[ \t]*\r?\n)\s*(?:const\s+\w+\s*=\s*|text\(\s*)?(?:await\s+)?tools\.apply_patch\(\s*([a-zA-Z_]\w*)\s*\)/
   const out = []
   for (let m; (m = calls.exec(script)); ) {
-    const quote = m[2],
-      raw = !!m[1]
+    const [, name, raw, quote] = m
     if (raw && quote !== '`') continue
     let s = '',
       i = calls.lastIndex
     for (; i < script.length; i++) {
       const ch = script[i]
       if (ch === quote) {
-        if (/^\s*\)/.test(script.slice(i + 1)) && s.trimStart().startsWith('*** Begin Patch')) out.push(s)
+        const tail = script.slice(i + 1)
+        if (name ? use.exec(tail)?.[1] === name : /^\s*\)/.test(tail)) out.push(s)
         break
       }
       if (quote === '`' && ch === '$' && script[i + 1] === '{') break
@@ -872,6 +883,29 @@ function matches(path, q) {
   const full = path.replaceAll('\\', '/').toLowerCase()
   return full === needle || full.endsWith('/' + needle)
 }
+
+// Each run of minus-lines is a separate piece of evidence. Never bridge
+// context lines, additions, or patch hunk boundaries. A line terminator
+// after the last removed line cannot be inferred from the patch.
+function removedParts(v) {
+  if (v?.kind !== 'fragment') return []
+  if (v.source !== 'Codex') {
+    const edits = JSON.parse(v.body)
+    return edits.map((e) => e.before).filter((s) => typeof s === 'string' && s.length)
+  }
+  const rows = v.body.split(/\r?\n/)
+  const header = rows[0]?.startsWith('--- ') && rows[1]?.startsWith('+++ ') && rows[2]?.startsWith('@@')
+  const parts = []
+  let run = []
+  for (let i = header ? 2 : 0; i <= rows.length; i++) {
+    if (rows[i]?.startsWith('-')) run.push(rows[i].slice(1))
+    else if (run.length) {
+      parts.push(run.join('\n'))
+      run = []
+    }
+  }
+  return parts
+}
 function safe(text) {
   return text.replace(
     /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu,
@@ -950,6 +984,9 @@ const words = {
   clear: ['Clear logs', '清空列表'],
   history: ['Version history', '历史版本'],
   save: ['Save a copy', '下载副本'],
+  savePiece: ['Save fragment', '下载片段'],
+  removed: ['Removed text', '被删原文'],
+  raw: ['Raw change', '原始改动'],
   plain: ['File', '原文'],
   diff: ['Changes', '对比'],
   copy: ['Copy text', '复制文本'],
@@ -1009,7 +1046,10 @@ const words = {
   ],
   noTime: ['Unknown time', '时间未知'],
   empty: ['Empty file', '空文件'],
-  zstd: ['Compressed preview. Use the Node 24 CLI to verify Zstandard checksums.', '正在预览压缩日志。如需校验 Zstandard 校验和，请用 Node 24 命令行版。'],
+  zstd: [
+    'Compressed preview. Use the Node 24 CLI to verify Zstandard checksums.',
+    '正在预览压缩日志。如需校验 Zstandard 校验和，请用 Node 24 命令行版。',
+  ],
   cap: ['Preview limit reached. Use the CLI for more results.', '已达到预览上限，请用命令行查看更多结果。'],
   errors: [
     'Some data was unreadable or unsupported. Results may be incomplete.',
@@ -1120,12 +1160,42 @@ function stamp(v, dates) {
   if (!v.time) return t('noTime')
   return (dates ? v.time.slice(0, 10) + ' · ' : '') + v.time.slice(11, 16) + ' UTC'
 }
+let partVersion,
+  parts = []
+function choosePart(v) {
+  const box = $('part')
+  const index = partVersion === v ? box.selectedIndex : 0
+  if (partVersion !== v) {
+    parts = removedParts(v)
+    partVersion = v
+  }
+  box.hidden = v?.kind !== 'fragment'
+  $('tabs').hidden = !box.hidden
+  $('save').querySelector('span').textContent = t(box.hidden ? 'save' : 'savePiece')
+  box.setAttribute('aria-label', t('removed'))
+  if (box.hidden) return
+  box.replaceChildren()
+  for (let i = 0; i < Math.min(500, parts.length); i++) {
+    const option = el('option', '', t('removed') + ' ' + (i + 1) + ' / ' + parts.length)
+    option.value = String(i)
+    box.append(option)
+  }
+  const raw = el('option', '', t('raw'))
+  raw.value = 'all'
+  box.append(raw)
+  box.selectedIndex = Math.max(index, 0)
+}
+function selectedText() {
+  const n = $('part').value
+  return parts[Number(n)] ?? chosen().body
+}
 function chosen() {
   return groups.get(selected)?.[current]
 }
 function draw() {
   const list = groups.get(selected) ?? [],
     v = list[current]
+  choosePart(v)
   const history = $('versions')
   const dates = new Set(list.map((x) => x.time.slice(0, 10))).size > 1
   history.replaceChildren()
@@ -1197,7 +1267,7 @@ function draw() {
         : v.reason === 'read' || v.reason === 'before'
           ? v.reason
           : v.kind
-  $('status').textContent = t(msg)
+  $('status').textContent = t(msg) + (msg === 'fragment' && v.proposed ? ' ' + t('proposed') : '')
   $('status').className = msg === 'fragment' || v.proposed ? 'warn' : ''
   $('source').textContent = safe(v.log) + ' #' + v.line
   if (diff) {
@@ -1205,7 +1275,7 @@ function draw() {
       minus = rows.filter((r) => r[0] === 'del').length
     $('delta').textContent = plus + minus ? t('older') + '   +' + plus + '  −' + minus : t('same')
   } else {
-    rows = split(v.body.slice(0, 200000)).map((s, i) => ['', i + 1, s])
+    rows = split(selectedText().slice(0, 200000)).map((s, i) => ['', i + 1, s])
     $('delta').textContent = tooBig ? t('limited') : v === latest ? t('current') : stamp(v, dates)
   }
   const container = el('div', 'lines')
@@ -1220,12 +1290,15 @@ function draw() {
   }
   code.append(container)
   if (!rows.length) code.append(el('div', 'empty', t('empty')))
-  if (rows.length > 2400 || (!diff && v.body.length > 200000)) code.append(el('div', 'empty', t('large')))
+  if (rows.length > 2400 || (!diff && selectedText().length > 200000))
+    code.append(el('div', 'empty', t('large')))
 }
 // Browser support for Zstandard varies. The bundled fallback never fetches
 // code and yields after small blocks so a new selection can cancel a scan.
 async function* inflate(chunks, signal) {
-  let ready = [], total = 0, buffered = 0
+  let ready = [],
+    total = 0,
+    buffered = 0
   const stream = new globalThis.fzstd.Decompress((chunk) => {
     total += chunk.length
     buffered += chunk.length
@@ -1334,6 +1407,7 @@ async function load(files) {
   $('desk').setAttribute('aria-busy', 'false')
 }
 $('filter').oninput = filter
+$('part').onchange = draw
 $('files').onchange = (e) => {
   selected = e.target.value
   current = 0
@@ -1362,7 +1436,7 @@ $('picker').onchange = (e) => {
 $('clear').onclick = () => load()
 $('copy').onclick = async () => {
   try {
-    await navigator.clipboard.writeText(chosen().body)
+    await navigator.clipboard.writeText(selectedText())
     tell(t('copied'))
   } catch {
     tell(t('noCopy'))
@@ -1371,7 +1445,7 @@ $('copy').onclick = async () => {
 $('save').onclick = () => {
   const v = chosen()
   const a = el('a')
-  a.href = URL.createObjectURL(new Blob([v.body], { type: 'text/plain;charset=utf-8' }))
+  a.href = URL.createObjectURL(new Blob([selectedText()], { type: 'text/plain;charset=utf-8' }))
   a.download =
     'lostpatch-' +
     shortName(v.path)

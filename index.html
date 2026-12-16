@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-jl9VT0OtQLECn8eT6aBXc9Sw4ehCHggXj9Czjz4ALsU='; script-src 'sha256-8mA+lS7F2afmSOBO7Zt7vesqrG9RI+8hoUw14cWXmlQ='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Find earlier file versions in local Codex, Claude Code and DeepSeek Harness sessions. No uploads.">
+<title>LostPatch · Recover code from agent logs</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23fac34a' rx='12'/%3E%3Cpath d='M8 19h22a10 10 0 010 20H17M18 9 8 19l10 10' fill='none' stroke='%23252a24' stroke-width='5'/%3E%3C/svg%3E">
+<style>:root {
+  color-scheme: light;
+  --ink:#1b2a29; --muted:#596763; --line:#dce0da; --gold:#ffc64f;
+  --pine:#145f51; --paper:#f7f7f2; --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:var(--paper)
+}
+* {box-sizing:border-box}
+[hidden],.icons {display:none!important}
+body,h1,h2,p {margin:0}
+header,main {width:min(1140px,92%);margin:auto}
+header,.tools,.hero,button,a,.brand,.privacy,.bar,.bar>div,h2,.topline,.fileinfo>div,.switchrow,.tabs,.foot,.evidence {display:flex;align-items:center;gap:8px}
+header,.hero,.bar,.switchrow,.evidence {justify-content:space-between}
+header {height:83px;border-bottom:1px solid var(--line)}
+.brand {font-size:23px;font-weight:750;letter-spacing:-1px;gap:11px}
+.mark {background:var(--gold);border-radius:10px;width:36px;height:36px;display:grid;place-items:center;transform:rotate(-5deg)}
+svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}
+.mark svg {width:25px;height:25px;stroke-width:2.6}
+.tools {gap:24px;font-size:14px}
+.privacy {font-size:13px;color:var(--pine);border-right:1px solid var(--line);padding-right:22px}
+button,a {cursor:pointer;background:none;padding:0;border:0;color:inherit;justify-content:center;line-height:1.4;text-decoration:none;font:inherit;font-size:14px;font-weight:600;transition:background .16s,color .16s}
+a {gap:2px}
+button:disabled {opacity:.46;cursor:default}
+button:hover:not(:disabled),a:hover {color:var(--pine)}
+:focus-visible {outline:3px solid #407bb6;outline-offset:2px}
+.hero {padding:44px 0 39px;gap:30px}
+h1 {font-size:clamp(36px,4vw,51px);line-height:1.1;letter-spacing:-.05em;font-weight:740}
+:lang(zh) h1 {letter-spacing:-.035em}
+.intro p {color:var(--muted);font-size:16px;max-width:745px;margin-top:13px;text-wrap:pretty}
+.actions {display:grid;gap:11px;flex-shrink:0;min-width:182px}
+.primary,.save,.square {border-radius:9px;padding:0 19px;height:41px;white-space:nowrap}
+.primary {font-size:16px;height:49px;background:var(--ink);color:white}
+.primary:hover:not(:disabled) {background:var(--pine);color:white}
+#guide {color:var(--muted);font-size:13px;font-weight:500}
+#guide svg {width:16px}
+.bar {font-size:14px;min-height:31px;margin-bottom:11px;color:var(--muted)}
+.bar>div {gap:12px;flex-wrap:wrap}
+.chip {font-weight:650;color:#795510;background:#ffedbb;border:1px solid #efd99e;font-size:12px;border-radius:6px;padding:3px 9px}
+.chip.live {color:var(--pine);background:#e3f4ec;border-color:#c0deca}
+#clear {text-decoration:underline;text-underline-offset:3px}
+#notice {padding:11px 15px;color:#744717;border-radius:8px;background:#ffefd2;margin-bottom:14px}
+#desk {display:grid;grid-template-columns:272px minmax(0,1fr);border:1px solid #d6dbd4;border-radius:18px;overflow:hidden;background:white;box-shadow:0 12px 32px #192a2310,0 2px 3px #192a2305}
+aside {min-width:0;background:#fafbf8;border-right:1px solid var(--line)}
+.find {display:grid;gap:9px;padding:20px 19px 16px}
+input,select {min-width:0;max-width:100%;width:100%;background:white;color:var(--ink);border:1px solid #cdd4ce;font:inherit;font-size:14px;border-radius:7px;height:38px;padding:0 9px;text-overflow:ellipsis}
+select {font-family:var(--mono);font-weight:600;cursor:pointer;text-align:left}
+option {direction:ltr}
+h2 {font-size:15px;font-weight:650}
+aside h2 {padding:0 21px 9px;font-size:14px}
+#count {margin-left:auto;font:13px var(--mono);color:var(--muted)}
+#versions {max-height:450px;overflow:auto;padding:0 11px 14px;display:grid;align-content:start;gap:4px}
+.version {width:100%;display:grid;grid-template-columns:12px 1fr;column-gap:10px;row-gap:2px;text-align:left;border:1px solid transparent;border-radius:10px;padding:12px}
+.version:not(:disabled):hover {background:#edf1ea}
+.version[aria-pressed=true] {background:#e5f3ee;border-color:#a7cbbf;color:#124d43}
+.version:before {content:"";width:8px;height:8px;border:2px solid #aab7ae;border-radius:50%;align-self:start;margin-top:5px}
+.version[aria-pressed=true]:before {border-color:var(--pine);background:var(--pine);box-shadow:inset 0 0 0 2px #e5f3ee}
+.version b {grid-column:2;font-weight:650}
+.version span {grid-column:2;font-size:12px;color:var(--muted);font-weight:450}
+.viewer {min-width:0;display:flex;flex-direction:column}
+.topline {padding:19px 23px;min-height:88px;gap:10px}
+.fileinfo {margin-right:auto;min-width:0}
+.fileinfo b,.fileinfo span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fileinfo b {font-size:17px}
+.fileinfo span {display:block;font:13px var(--mono);color:var(--muted);margin:3px 0}
+.save {background:var(--gold);color:#2e280f}
+.save:hover:not(:disabled) {background:#ffb719;color:#282006}
+.square {width:41px;padding:0;border:1px solid var(--line);flex-shrink:0}
+.square:hover {background:var(--paper)}
+.switchrow {padding:2px 23px 13px;flex-wrap:wrap}
+.tabs {border-radius:8px;background:#eff2ee;padding:3px;gap:3px}
+.tabs button {font-size:13px;padding:5px 12px;border-radius:6px;color:var(--muted);font-weight:550}
+.tabs button[aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 3px #2222}
+#delta {font-size:13px;color:var(--muted)}
+#code {overflow:auto;max-height:488px;min-height:276px;flex:1;background:#fdfefc;border-block:1px solid var(--line);font:14px/1.85 var(--mono);padding:14px 0;tab-size:2;direction:ltr}
+#code:focus-visible {outline-offset:-3px}
+.lines {min-width:100%;width:max-content}
+.row {display:flex;white-space:pre;padding-right:20px;min-height:1.85em}
+.row i {user-select:none;font-style:normal;text-align:right;min-width:3.4em;color:#74817b;font-size:.9em;line-height:2.0556}
+.row b {width:2.5em;text-align:center;user-select:none}
+.add {background:#e0f6e8;color:#124d38}
+.del {background:#fee8e5;color:#852e29}
+.add b {color:#087346}
+.del b {color:#b8292e}
+.empty {padding:12px 24px;white-space:normal;font:14px/1.6 system-ui;color:var(--muted)}
+.evidence {padding:16px 23px;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+#source {font:12px var(--mono);overflow-wrap:anywhere}
+#status {color:var(--pine);font-weight:550}
+#status.warn {color:#8b4b11}
+.foot {font-size:13px;justify-content:center;color:var(--muted);margin:20px 0 30px}
+.foot svg {width:16px}
+dialog {border:0;max-width:min(520px,92vw);color:var(--ink);padding:28px;border-radius:16px;box-shadow:0 12px 80px #16241e26}
+dialog::backdrop {background:#192c2655;backdrop-filter:blur(4px)}
+#close {float:right;height:28px;width:28px;font-size:24px;border-radius:8px;background:var(--paper)}
+dialog h2 {font-size:20px}
+dialog p {margin-top:16px;font-size:14px;color:var(--muted)}
+dl {padding:15px;background:var(--paper);border-radius:10px;display:grid;grid-template-columns:auto 1fr;gap:9px;align-items:center;font-size:13px}
+dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
+#toast {position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 22px;border-radius:10px;background:var(--ink);color:white}
+#overlay {position:fixed;inset:12px;background:#e7f5edf5;color:var(--pine);border:2px dashed currentColor;display:grid;place-items:center;pointer-events:none;border-radius:16px;font-weight:700;font-size:24px}
+@media(max-width:820px) {
+  #desk {grid-template-columns:212px minmax(0,1fr)}
+  .intro p {font-size:14px}
+  .hero {padding:30px 0}
+  .topline,.switchrow,.evidence {padding-inline:15px}
+  .version {padding:10px 8px;column-gap:7px}
+  .find {padding-inline:12px}
+}
+@media(max-width:690px) {
+  header {height:65px}
+  .tools {gap:13px}
+  .privacy {display:none}
+  .hero {align-items:stretch;flex-direction:column;gap:16px;padding:26px 0 20px}
+  .actions {display:flex;flex-wrap:wrap;gap:14px}
+  .primary {font-size:14px;height:43px;padding-inline:15px}
+  .bar {font-size:12px;align-items:start}
+  .bar>div {gap:6px}
+  .intro p {margin-top:10px}
+  h1 {font-size:clamp(31px,8.5vw,39px)}
+  #desk {display:block}
+  aside {border:0;border-bottom:1px solid var(--line)}
+  aside h2 {display:none}
+  .find {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);padding:12px 12px 8px}
+  #versions {display:flex;overflow:auto;padding:0 12px 12px;gap:6px}
+  .version {flex-shrink:0;width:auto;min-width:112px;padding:8px;display:flex;align-items:start;flex-direction:column;gap:2px;background:white;border-color:var(--line);font-size:13px}
+  .version:before {display:none}
+  .version span {font-size:11px}
+  .topline {min-height:74px;gap:6px;padding:14px 12px}
+  .fileinfo b {font-size:15px}
+  .fileinfo span {font-size:12px}
+  .fileinfo>div {gap:3px}
+  .save {font-size:13px;padding-inline:9px;height:37px;gap:4px}
+  .square {width:36px;height:37px}
+  #code {font-size:12px;min-height:215px;max-height:365px;line-height:1.85}
+  .lines {width:100%}
+  .row {padding-right:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .row i {min-width:2.5em;flex-shrink:0}
+  .row b {width:1.8em;flex-shrink:0}
+  #delta {font-size:12px}
+  .tabs button {padding-inline:8px}
+  .evidence {padding:10px 13px;gap:4px}
+  .foot {align-items:start;margin-bottom:22px;font-size:12px}
+  #clear {font-size:12px;min-width:64px}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <symbol id="back" viewBox="0 0 24 24"><path d="M3 9h13a5 5 0 0 1 0 10H7M9 3 3 9l6 6"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v2M3 19h16l3-9H6z"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6zM8.5 12l2 2 5-5"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1.5 1-2 1.5-2 2.5m0 3v.1"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l3 2"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+</svg>
+<header>
+  <div class="brand"><span class="mark"><svg><use href="#back"/></svg></span>LostPatch</div>
+  <div class="tools">
+    <span class="privacy"><svg><use href="#shield"/></svg><span data-t="local"></span></span>
+    <button id="lang">中文</button>
+    <a href="https://github.com/BaChongYingovo/lostpatch" target="_blank" rel="noreferrer noopener">GitHub<svg><use href="#external"/></svg></a>
+  </div>
+</header>
+<main>
+  <section id="drop" class="hero">
+    <div class="intro">
+      <h1 data-t="heading"></h1>
+      <p data-t="lead"></p>
+    </div>
+    <div class="actions">
+      <input type="file" id="picker" multiple hidden>
+      <button id="open" class="primary"><svg><use href="#folder"/></svg><span data-t="open"></span></button>
+      <button id="guide"><svg><use href="#help"/></svg><span data-t="guide"></span></button>
+    </div>
+  </section>
+  <div class="bar">
+    <div><span class="chip" id="mode"></span><span id="summary"></span></div>
+    <button id="clear" hidden data-t="clear"></button>
+  </div>
+  <div role="status" id="notice" hidden></div>
+  <div id="desk">
+    <aside>
+      <div class="find">
+        <input id="filter" autocomplete="off" spellcheck="false" type="search">
+        <select id="files"></select>
+      </div>
+      <h2><svg><use href="#clock"/></svg><span data-t="history"></span><span id="count"></span></h2>
+      <div id="versions"></div>
+    </aside>
+    <section class="viewer">
+      <div class="topline">
+        <div class="fileinfo">
+          <div><svg><use href="#file"/></svg><b id="filename" dir="auto"></b></div>
+          <span id="dirname" dir="auto"></span>
+        </div>
+        <button class="square" id="copy"><svg><use href="#copy"/></svg></button>
+        <button class="save" id="save"><svg><use href="#down"/></svg><span data-t="save"></span></button>
+      </div>
+      <div class="switchrow">
+        <div class="tabs">
+          <button id="diff" data-t="diff"></button>
+          <button id="plain" data-t="plain"></button>
+        </div>
+        <span id="delta"></span>
+      </div>
+      <div id="code" tabindex="0" role="region"></div>
+      <div class="evidence">
+        <div id="status"></div>
+        <span id="source"></span>
+      </div>
+    </section>
+  </div>
+  <p class="foot"><svg><use href="#shield"/></svg><span data-t="foot"></span></p>
+  <noscript>Enable JavaScript to parse the files locally. Or use the LostPatch command line tool.</noscript>
+</main>
+<dialog id="about">
+  <form method="dialog"><button id="close" aria-label="Close" value="close">×</button></form>
+  <h2 data-t="guide"></h2>
+  <p data-t="guide1"></p>
+  <dl>
+    <dt>Codex</dt><dd>~/.codex/sessions/</dd>
+    <dt>Claude Code</dt><dd>~/.claude/projects/</dd>
+    <dt>DSH</dt><dd>~/.dsh/sessions/</dd>
+  </dl>
+  <p data-t="guide2"></p>
+  <p data-t="guide3"></p>
+  <p data-t="guide4"></p>
+</dialog>
+<div id="overlay" hidden data-t="drop"></div>
+<div role="status" id="toast" hidden></div>
+<script>(()=>{
+'use strict'
+// Refuse a reconstruction that needs a guess. An empty file is a valid result.
+const LIMIT = 4 * 1024 * 1024
+
+function replace(text, edits, all = false) {
+  if (!edits.length || edits.length > 100 || (all && edits.length !== 1)) return null
+  const spans = []
+  let size = text.length
+  for (const [old, next] of edits) {
+    if (typeof old !== 'string' || !old || typeof next !== 'string') return null
+    let at = text.indexOf(old)
+    if (at < 0 || (!all && text.indexOf(old, at + 1) >= 0)) return null
+    do {
+      size += next.length - old.length
+      if (size > LIMIT || spans.length >= 50000) return null
+      spans.push([at, at + old.length, next])
+      at = all ? text.indexOf(old, at + old.length) : -1
+    } while (at >= 0)
+  }
+  spans.sort((a, b) => a[0] - b[0])
+  let pos = 0,
+    result = ''
+  for (const [from, to, next] of spans) {
+    if (from < pos) return null
+    result += text.slice(pos, from) + next
+    pos = to
+  }
+  return result + text.slice(pos)
+}
+
+const header = /^\*\*\* (Add|Update|Delete) File: (.+)$/
+
+function parsePatch(patch) {
+  if (typeof patch !== 'string' || patch.length > LIMIT) return []
+  const rows = patch.trim().split(/\r?\n/)
+  if (rows.shift() !== '*** Begin Patch' || rows.pop() !== '*** End Patch') return []
+  const changes = []
+  for (let i = 0; i < rows.length; ) {
+    const match = header.exec(rows[i++])
+    if (!match || changes.length >= 1024) return []
+    const [, kind, path] = match
+    let move
+    if (kind === 'Update' && rows[i]?.startsWith('*** Move to: ')) move = rows[i++].slice(13)
+    const start = i
+    while (i < rows.length && !header.test(rows[i])) i++
+    const body = rows.slice(start, i)
+    if (kind === 'Add') {
+      if (body.some((l) => !l.startsWith('+'))) return []
+      changes.push({ op: 'write', path, body: body.map((l) => l.slice(1) + '\n').join('') })
+    } else if (kind === 'Delete') {
+      if (body.length) return []
+      changes.push({ op: 'delete', path })
+    } else changes.push({ op: 'patch', path, move, body: body.join('\n') })
+  }
+  return changes
+}
+
+// Codex context hunks and conventional unified diffs. Do not match by proximity,
+// trim whitespace or search other files if the recorded context is ambiguous.
+function apply(text, patch) {
+  if (!patch || patch.length > LIMIT || text.length > LIMIT) return null
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  const base = text.replaceAll('\r\n', '\n')
+  if (base.includes('\r') || (eol === '\r\n' && base.replaceAll('\n', eol) !== text)) return null
+  const rows = patch.replace(/\r?\n$/, '').split(/\r?\n/)
+  let start = 0
+  if (rows[0]?.startsWith('--- ') && rows[1]?.startsWith('+++ ') && rows[2]?.startsWith('@@')) start = 2
+  const hunks = []
+  let h
+  for (const row of rows.slice(start)) {
+    if (row === '@@' || row.startsWith('@@ ') || !h) {
+      if (hunks.length >= 128) return null
+      h = { old: [], next: [], eof: false }
+      hunks.push(h)
+      if (row === '@@' || row.startsWith('@@ ')) {
+        const count = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(row)
+        if (count) h.counts = [Number(count[1] ?? 1), Number(count[2] ?? 1)]
+        else if (row.startsWith('@@ ')) h.anchor = row.slice(3)
+        continue
+      }
+    }
+    if (h.eof) return null
+    if (row === '*** End of File') h.eof = true
+    else if (row.startsWith('-')) h.old.push(row.slice(1))
+    else if (row.startsWith('+')) h.next.push(row.slice(1))
+    else if (row.startsWith(' ') || !row) {
+      h.old.push(row.slice(1))
+      h.next.push(row.slice(1))
+    } else return null
+  }
+  const src = '\n' + base + (base.endsWith('\n') ? '' : '\n')
+  let pos = 0,
+    result = ''
+  for (const { old, next, eof, counts, anchor } of hunks) {
+    if (!old.length || (counts && (old.length !== counts[0] || next.length !== counts[1]))) return null
+    const find = '\n' + old.join('\n') + '\n'
+    const at = src.indexOf(find)
+    if (at < pos || src.indexOf(find, at + 1) !== -1) return null
+    if (anchor) {
+      const marker = '\n' + anchor + '\n',
+        p = src.indexOf(marker)
+      if (p < 0 || p >= at || src.indexOf(marker, p + 1) !== -1) return null
+    }
+    result += src.slice(pos, at) + (next.length ? '\n' + next.join('\n') : '')
+    pos = at + find.length - 1
+    if (eof && pos !== src.length - 1) return null
+  }
+  if (!hunks.length) return null
+  result = (result + src.slice(pos)).slice(1)
+  if (!base.endsWith('\n')) result = result.slice(0, -1)
+  result = result.replaceAll('\n', eol)
+  return result.length <= LIMIT ? result : null
+}
+
+// The desktop client can record a literal patch inside a JavaScript tool call.
+// Extract data only. No JS interpreter, interpolation, variable lookup or shell.
+function literals(script) {
+  if (typeof script !== 'string' || script.length > 2 * LIMIT) return []
+  const calls = /\btools\.apply_patch\(\s*(String\.raw)?(["'`])/g
+  const out = []
+  for (let m; (m = calls.exec(script)); ) {
+    const quote = m[2],
+      raw = !!m[1]
+    if (raw && quote !== '`') continue
+    let s = '',
+      i = calls.lastIndex
+    for (; i < script.length; i++) {
+      const ch = script[i]
+      if (ch === quote) {
+        if (/^\s*\)/.test(script.slice(i + 1)) && s.trimStart().startsWith('*** Begin Patch')) out.push(s)
+        break
+      }
+      if (quote === '`' && ch === '$' && script[i + 1] === '{') break
+      if (ch !== '\\') {
+        s += ch
+        continue
+      }
+      const c = script[++i]
+      if (raw) {
+        s += '\\' + c
+        continue
+      }
+      if (c === 'u' || c === 'x') {
+        const len = c === 'u' ? 4 : 2,
+          hex = script.slice(i + 1, i + 1 + len)
+        if (hex.length !== len || /[^0-9a-f]/i.test(hex)) break
+        s += String.fromCharCode(parseInt(hex, 16))
+        i += len
+      } else if (c && '\\`"\'/$'.includes(c)) s += c
+      else if (c && 'nrtbfv'.includes(c)) s += { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v' }[c]
+      else break
+    }
+    calls.lastIndex = i + 1
+  }
+  return out
+}
+
+
+const str = (s) => typeof s === 'string'
+function json(s) {
+  try {
+    return JSON.parse(s)
+  } catch {
+    return null
+  }
+}
+function timestamp(v) {
+  const t = (str(v) || typeof v === 'number') && new Date(v)
+  return t && Number.isFinite(+t) ? t.toISOString() : ''
+}
+// A transcript path is a label. It is never opened as a file or used as an
+// output location. Preserve case even when searching Windows history on Linux.
+function label(path, cwd = '') {
+  if (!str(path) || !path || path.length > 4096 || /[\0\r\n]/.test(path)) return ''
+  const win = /^(?:[a-z]:[\\/]|\\\\)/i
+  const clean = (s) => s.replaceAll('\\', '/')
+  if (win.test(path) || win.test(cwd)) path = clean(path)
+  if (!path.startsWith('/') && !win.test(path) && cwd) {
+    path = (win.test(cwd) ? clean(cwd) : cwd).replace(/\/$/, '') + '/' + path
+  }
+  return path.replace(/(^|\/)\.\/+/g, '$1')
+}
+
+function edits(name, a) {
+  const path = a?.file_path ?? a?.path
+  if (!path || a.dryRun || a.dry_run) return []
+  if (name === 'Read' || name === 'read') return [{ op: 'read', path }]
+  if (['Write', 'write', 'ops_write_file'].includes(name) && str(a.content))
+    return [{ op: 'write', path, body: a.content }]
+  if (name === 'Edit' || name === 'edit') {
+    if (!str(a.old_string) || !str(a.new_string)) return [{ op: 'gap', path }]
+    return [{ op: 'edit', path, edits: [[a.old_string, a.new_string]], all: a.replace_all === true }]
+  }
+  if (name === 'ops_edit_file' && Array.isArray(a.edits))
+    return [{ op: 'edit', path, edits: a.edits.map((e) => [e?.oldText, e?.newText]) }]
+  return name === 'MultiEdit' ? [{ op: 'gap', path }] : []
+}
+
+function numberedRead(m) {
+  const text = m?.content?.[0]?.text
+  if (
+    m?.isError !== false ||
+    !str(text) ||
+    text.length > LIMIT * 2 ||
+    !text.includes('(End of file - total ')
+  )
+    return
+  const match =
+    /^<path>([^\n]+)<\/path>\n<type>file<\/type>\n<content>\n([\s\S]*)\n\n\(End of file - total (\d+) lines?\)\n<\/content>\s*$/.exec(
+      text,
+    )
+  if (!match || +match[3] > 200000) return
+  const lines = match[2].split('\n')
+  if (lines.length !== +match[3]) return
+  for (let n = 0; n < lines.length; n++) {
+    const prefix = n + 1 + ': '
+    if (!lines[n].startsWith(prefix)) return
+    lines[n] = lines[n].slice(prefix.length)
+    if (/\.{3}.*(?:truncated|characters omitted)/i.test(lines[n])) return
+  }
+  return {
+    filePath: match[1],
+    numLines: lines.length,
+    totalLines: lines.length,
+    startLine: 1,
+    content: lines.join('\n'),
+  }
+}
+
+function codexResult(payload) {
+  const raw = payload.output
+  const v = str(raw) ? (json(raw) ?? raw) : raw
+  const summary = Array.isArray(v) ? v.map((x) => x?.text).join('\n') : (v?.output ?? raw)
+  if (v?.metadata?.exit_code != null) return v.metadata.exit_code === 0 ? 'yes' : 'no'
+  if (!str(summary)) return 'unknown'
+  if (
+    /^(?:Script error:|.*(?:verification failed|failed to apply|apply_patch failed|aborted|rejected|patch failed|error:))/im.test(
+      summary,
+    )
+  )
+    return 'no'
+  if (/^(?:Success\. Updated the following files:|Done!|Patch applied successfully)/i.test(summary))
+    return 'yes'
+  return 'unknown'
+}
+
+// One instance per log. Never join replacement chains across log boundaries.
+class Session {
+  pending = new Map()
+  bases = new Map()
+  units = 0
+  queued = 0
+  cwd = ''
+  n = 0
+  stats = { bad: 0, skipped: 0, failed: 0, unsupported: 0, unmatched: 0 }
+  constructor(emit) {
+    this.emit = emit
+  }
+
+  forget(key) {
+    this.units -= this.bases.get(key)?.body.length ?? 0
+    this.bases.delete(key)
+  }
+  record(meta, kind, reason, body) {
+    if (!str(body) || body.length > LIMIT) {
+      this.stats.skipped++
+      return
+    }
+    const version = { ...meta, kind, reason, body }
+    if (kind !== 'fragment') {
+      this.forget(meta.key)
+      while (this.units + body.length > LIMIT * 6 || this.bases.size >= 8000)
+        this.forget(this.bases.keys().next().value)
+      this.units += body.length
+      this.bases.set(meta.key, version)
+    }
+    this.emit(version)
+  }
+
+  change(meta, c, extra) {
+    const path = label(c.path, meta.cwd)
+    if (!path) {
+      this.stats.skipped++
+      return
+    }
+    const key = meta.source + '\0' + path
+    const v = { ...meta, key, path }
+    if (extra && label(extra.filePath, meta.cwd) !== path) extra = null
+    if (c.op === 'read') {
+      if (
+        extra?.startLine === 1 &&
+        Number.isInteger(extra.numLines) &&
+        extra.numLines === extra.totalLines &&
+        str(extra.content)
+      )
+        this.record(v, 'snapshot', 'read', extra.content)
+      return
+    }
+    if (str(extra?.originalFile) && this.bases.get(key)?.body !== extra.originalFile)
+      this.record(v, 'snapshot', 'before', extra.originalFile)
+    const base = this.bases.get(key)
+    this.forget(key)
+    if (c.op === 'delete' || c.op === 'gap') return
+    if (extra?.userModified || (str(extra?.content) && extra.content !== c.body)) {
+      this.stats.skipped++
+      return
+    }
+    if (c.op === 'write') return this.record(v, 'snapshot', 'write', c.body)
+    if (c.move) {
+      v.path = label(c.move, meta.cwd)
+      if (!v.path) return
+      v.key = meta.source + '\0' + v.path
+      this.forget(v.key)
+    }
+    if (base?.proposed) v.proposed = true
+    const body = !base
+      ? null
+      : c.op === 'edit'
+        ? replace(base.body, c.edits, c.all)
+        : apply(base.body, c.body)
+    if (body !== null) return this.record(v, 'replay', c.op, body)
+    const fragment =
+      c.op === 'edit'
+        ? JSON.stringify(
+            c.edits.map(([before, after]) => ({ before, after })),
+            null,
+            2,
+          )
+        : c.body
+    if (fragment) this.record(v, 'fragment', base ? 'conflict' : 'missing', fragment)
+  }
+
+  take(id) {
+    const entry = this.pending.get(id)
+    if (entry) {
+      this.pending.delete(id)
+      this.queued -= entry.weight
+    }
+    return entry
+  }
+  queue(id, source, changes, wrapped = false) {
+    if (!str(id) || !changes.length) return
+    if (this.pending.has(id)) {
+      this.gap()
+      return
+    }
+    if (this.pending.size >= 256 || this.queued + this.weight > LIMIT * 6) this.gap()
+    const meta = { source, cwd: this.cwd, time: this.time, line: this.n, proposed: false }
+    this.pending.set(id, { meta, changes, wrapped, weight: this.weight })
+    this.queued += this.weight
+  }
+  complete(id, source, status, extra) {
+    const entry = this.take(id)
+    if (!entry || entry.meta.source !== source) return
+    if (status === 'no') {
+      this.stats.failed++
+      return
+    }
+    entry.meta.proposed = entry.wrapped || status !== 'yes'
+    for (const c of entry.changes) this.change(entry.meta, c, c.op === 'read' ? extra?.file : extra)
+  }
+
+  codex(p) {
+    if (!p) return
+    const id = p.call_id
+    if (p.type === 'patch_apply_end') {
+      if (p.success === false) return this.complete(id, 'Codex', 'no')
+      const changes = []
+      for (const [path, op] of Object.entries(p.changes ?? {})) {
+        if (op?.type === 'add' && str(op.content)) changes.push({ op: 'write', path, body: op.content })
+        if (op?.type === 'update' && str(op.unified_diff))
+          changes.push({ op: 'patch', path, body: op.unified_diff, move: op.move_path })
+        if (op?.type === 'delete') changes.push({ op: 'delete', path })
+      }
+      if (changes.length) {
+        this.take(id)
+        this.queue(id, 'Codex', changes)
+      }
+      return this.complete(id, 'Codex', p.success === true ? 'yes' : 'unknown')
+    }
+    if (p.type === 'custom_tool_call_output' || p.type === 'function_call_output') {
+      if (this.pending.has(id)) this.complete(id, 'Codex', codexResult(p))
+      return
+    }
+    if (!['custom_tool_call', 'function_call'].includes(p.type)) return
+    const wrapper = /^(?:functions\.)?exec$/.test(p.name)
+    if (!wrapper && !/^(?:functions\.)?apply_patch$/.test(p.name)) return
+    const args = p.input ?? json(p.arguments) ?? p.arguments
+    const input = str(args) ? args : (args?.patch ?? args?.input)
+    if (!str(input) || !input.includes('*** Begin Patch')) return
+    const changes = (wrapper ? literals(input) : [input]).flatMap(parsePatch)
+    if (!changes.length) this.stats.unsupported++
+    if (p.status !== 'failed') this.queue(id, 'Codex', changes, wrapper)
+  }
+
+  line(text) {
+    this.n++
+    if (!text.trim()) return
+    const r = json(text)
+    if (!r) {
+      this.gap()
+      return
+    }
+    this.weight = text.length
+    this.time = timestamp(r.timestamp ?? r.time)
+    const cwd = r.cwd ?? (['session_meta', 'turn_context'].includes(r.type) ? r.payload?.cwd : null)
+    if (str(cwd)) this.cwd = label(cwd)
+    if (r.type === 'session' || r.type === 'session_meta') this.reset()
+    if (r.type === 'response_item' || r.type === 'event_msg') return this.codex(r.payload)
+    if (r.type === 'tool/call') {
+      const d = r.data
+      if (d?.name)
+        this.queue(d.callId, 'DSH', edits(d.name, str(d.arguments) ? json(d.arguments) : d.arguments))
+    }
+    if (r.type === 'tool/result') {
+      const m = r.data?.message
+      const id = m?.toolCallId ?? m?.source?.callId
+      if (m && this.pending.has(id)) {
+        const extra = this.pending.get(id).changes[0].op === 'read' ? { file: numberedRead(m) } : null
+        this.complete(id, 'DSH', m.isError ? 'no' : m.isError === false ? 'yes' : 'unknown', extra)
+      }
+    }
+    if (!Array.isArray(r.message?.content)) return
+    for (const b of r.message.content) {
+      if (r.type === 'assistant' && b?.type === 'tool_use') this.queue(b.id, 'Claude', edits(b.name, b.input))
+      if (r.type === 'user' && b?.type === 'tool_result')
+        this.complete(b.tool_use_id, 'Claude', b.is_error ? 'no' : 'yes', r.toolUseResult)
+    }
+  }
+
+  reset() {
+    this.stats.unmatched += this.pending.size
+    this.bases.clear()
+    this.pending.clear()
+    this.units = this.queued = 0
+  }
+  gap() {
+    this.stats.bad++
+    this.reset()
+  }
+  finish() {
+    this.reset()
+    return this.stats
+  }
+}
+
+
+const MAX_ROW = 16 * 1024 * 1024
+const decoder = new TextDecoder('utf-8', { fatal: true })
+
+async function scan(chunks, emit, { onProgress, signal } = {}) {
+  const session = new Session(emit)
+  let parts = [],
+    size = 0,
+    total = 0
+  function accept(segment) {
+    size += segment.byteLength
+    if (size <= MAX_ROW) parts.push(segment)
+  }
+  function end() {
+    let text
+    if (size <= MAX_ROW) {
+      let row = parts[0]
+      if (parts.length > 1) {
+        row = new Uint8Array(size)
+        let p = 0
+        for (const part of parts) {
+          row.set(part, p)
+          p += part.length
+        }
+      }
+      try {
+        text = decoder.decode(row)
+      } catch {}
+    }
+    parts = []
+    size = 0
+    if (text === undefined) {
+      session.n++
+      session.gap()
+    } else session.line(text)
+  }
+  for await (const chunk of chunks) {
+    signal?.throwIfAborted()
+    let start = 0
+    for (let i; (i = chunk.indexOf(10, start)) !== -1; ) {
+      accept(chunk.subarray(start, i))
+      end()
+      start = i + 1
+    }
+    if (start < chunk.length) accept(chunk.subarray(start))
+    total += chunk.length
+    if (onProgress) await onProgress(total)
+  }
+  if (size) end()
+  return { ...session.finish(), bytes: total, lines: session.n }
+}
+
+// These synthetic logs go through the same scanner as real files.
+function example() {
+  const cwd = '/demo/orbit',
+    file = 'src/cart.ts',
+    path = cwd + '/' + file
+  const ts = (minute) => '2026-06-03T09:' + minute + ':00.000Z'
+  const initial =
+    [
+      'export function total(cart: Item[]) {',
+      '  const subtotal = cart.reduce(',
+      '    (sum, item) => sum + item.price * item.qty,',
+      '    0',
+      '  )',
+      '  return subtotal',
+      '}',
+    ].join('\n') + '\n'
+  const line = '  return subtotal'
+  const plus = '  const shipping = subtotal >= 50 ? 0 : 5\n  return subtotal + shipping'
+  const saved = initial.replace(line, plus)
+  const lost = 'export function total(cart: Item[]) {\n  return 0\n}\n'
+  const codex = [
+    { type: 'session_meta', payload: { cwd } },
+    {
+      type: 'response_item',
+      timestamp: ts(12),
+      payload: {
+        type: 'custom_tool_call',
+        name: 'apply_patch',
+        call_id: 'p1',
+        input:
+          '*** Begin Patch\n*** Add File: ' +
+          file +
+          '\n' +
+          initial
+            .trimEnd()
+            .split('\n')
+            .map((s) => '+' + s)
+            .join('\n') +
+          '\n*** End Patch',
+      },
+    },
+    {
+      type: 'response_item',
+      timestamp: ts(12),
+      payload: { type: 'custom_tool_call_output', call_id: 'p1', output: 'Done!' },
+    },
+    {
+      type: 'response_item',
+      timestamp: ts(17),
+      payload: {
+        type: 'custom_tool_call',
+        name: 'apply_patch',
+        call_id: 'p2',
+        input:
+          '*** Begin Patch\n*** Update File: ' +
+          file +
+          '\n@@\n-' +
+          line +
+          '\n+' +
+          plus.replace('\n', '\n+') +
+          '\n*** End Patch',
+      },
+    },
+    {
+      type: 'response_item',
+      timestamp: ts(17),
+      payload: { type: 'custom_tool_call_output', call_id: 'p2', output: 'Done!' },
+    },
+  ]
+  const claude = [
+    {
+      type: 'assistant',
+      timestamp: ts(23),
+      cwd,
+      message: {
+        content: [{ type: 'tool_use', id: 'w1', name: 'Write', input: { file_path: path, content: lost } }],
+      },
+    },
+    {
+      type: 'user',
+      timestamp: ts(23),
+      cwd,
+      message: { content: [{ type: 'tool_result', tool_use_id: 'w1' }] },
+      toolUseResult: { filePath: path, originalFile: saved, content: lost },
+    },
+  ]
+  const dsh = [
+    { type: 'session', cwd },
+    {
+      type: 'tool/call',
+      time: ts(14),
+      data: {
+        name: 'edit',
+        callId: 'd',
+        arguments: { file_path: 'src/tax.ts', old_string: 'return 5', new_string: 'return 0' },
+      },
+    },
+    { type: 'tool/result', data: { message: { isError: false, toolCallId: 'd' } } },
+  ]
+  return [codex, claude, dsh].map((rows, i) => ({
+    name: ['codex.jsonl', 'claude.jsonl', 'dsh.jsonl'][i],
+    data: new TextEncoder().encode(rows.map((r) => JSON.stringify(r)).join('\n') + '\n'),
+  }))
+}
+
+function matches(path, q) {
+  const needle = q.replaceAll('\\', '/').replace(/^\.\//, '').toLowerCase()
+  const full = path.replaceAll('\\', '/').toLowerCase()
+  return full === needle || full.endsWith('/' + needle)
+}
+function safe(text) {
+  return text.replace(
+    /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu,
+    (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'),
+  )
+}
+function title(v) {
+  return (
+    {
+      read: 'Full read',
+      before: 'Before write',
+      write: 'Full write',
+      patch: 'Patch replay',
+      edit: 'Edit replay',
+      missing: 'No base',
+      conflict: 'Conflict',
+    }[v.reason] ?? v.kind
+  )
+}
+function compare(a, b) {
+  // Newest first. When one Write carries two states, "before" goes last.
+  return (
+    b.time.localeCompare(a.time) ||
+    b.line - a.line ||
+    Number(a.reason === 'before') - Number(b.reason === 'before')
+  )
+}
+
+function split(text) {
+  return text ? text.replaceAll('\r\n', '\n').replace(/\n$/, '').split('\n') : []
+}
+
+// Small exact line comparison. Large pairs fall back to an intact file view.
+function difference(latest, picked) {
+  if (latest.length + picked.length > 200000) return null
+  const a = split(latest),
+    b = split(picked),
+    m = a.length,
+    n = b.length
+  if (m + n > 5000 || m * n > 1500000) return null
+  const rows = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1))
+  for (let i = m - 1; i >= 0; i--)
+    for (let j = n - 1; j >= 0; j--)
+      rows[i][j] = a[i] === b[j] ? 1 + rows[i + 1][j + 1] : Math.max(rows[i + 1][j], rows[i][j + 1])
+  const out = []
+  let i = 0,
+    j = 0
+  while (i < m || j < n) {
+    if (i < m && j < n && a[i] === b[j]) {
+      out.push(['', j + 1, b[j]])
+      i++
+      j++
+    } else if (i < m && (j >= n || rows[i + 1][j] >= rows[i][j + 1])) {
+      out.push(['del', '', a[i]])
+      i++
+    } else {
+      out.push(['add', j + 1, b[j]])
+      j++
+    }
+  }
+  return out
+}
+
+
+const words = {
+  local: ['Local only', '仅在本机处理'],
+  open: ['Open logs', '打开日志'],
+  guide: ['Where are my logs?', '去哪找日志？'],
+  heading: ['Find the code your agent overwrote.', '找回被 AI 覆盖的那版代码。'],
+  lead: [
+    'Look through Codex, Claude Code and DSH logs for earlier versions, even without a commit. Drop session files here or explore the example below.',
+    '没有提交过也能试。拖入 Codex、Claude Code 或 DSH 会话文件，查找旧版本。也可以先试试下方示例。',
+  ],
+  demo: ['Example', '示例'],
+  live: ['Your logs', '本地日志'],
+  clear: ['Clear logs', '清空列表'],
+  history: ['Version history', '历史版本'],
+  save: ['Save a copy', '下载副本'],
+  plain: ['File', '原文'],
+  diff: ['Changes', '对比'],
+  copy: ['Copy text', '复制文本'],
+  copied: ['Copied', '已复制'],
+  noCopy: [
+    'Clipboard unavailable. Select the text or save a copy.',
+    '无法使用剪贴板，请选中文本或下载副本。',
+  ],
+  foot: [
+    'Files stay in this tab. Nothing is uploaded. Review the saved text before using it.',
+    '仅在本页读取，不上传。请核对下载的文本，再决定如何使用。',
+  ],
+  guide1: [
+    'Pick session files from your home folder. On macOS, press ⌘⇧G in the file picker. On Windows, start from %USERPROFILE%.',
+    '在用户主目录中找会话文件。Mac 选择文件时按 ⌘⇧G，Windows 从 %USERPROFILE% 开始找。',
+  ],
+  guide2: [
+    'Choose one or more .jsonl files. Codex also has ~/.codex/archived_sessions/. If your browser cannot open .zstd, use the Node 24 command line version.',
+    '选择一份或多份 .jsonl 文件。Codex 也可能存在 ~/.codex/archived_sessions/。浏览器无法解压 .zstd 时，请用 Node 24 命令行版。',
+  ],
+  guide3: [
+    'Every selection replaces this view. Only recorded text can be recovered. Shell commands, missing logs and partial edits may leave no complete copy. Keep logs private.',
+    '每次打开会重新载入。只能找回有记录的文本，命令行操作、日志已丢或只有局部编辑时可能没有整稿。请勿公开私人会话。',
+  ],
+  guide4: [
+    'Changes compares the selected text against the newest complete candidate in these logs. It ignores line endings. Saving downloads the selected version as a new .txt file.',
+    '对比模式以日志中最新的整稿候选为基准，忽略换行格式。下载只会另存所选内容的 .txt 副本。',
+  ],
+  drop: ['Drop session logs here', '松开以读取会话日志'],
+  filter: ['Find a file…', '搜索文件名…'],
+  choose: ['Select a file', '选择文件'],
+  loading: ['Reading locally…', '正在本机读取…'],
+  none: [
+    'No match. Try a different filename or open other session logs.',
+    '没有找到。请换个文件名或打开其他会话日志。',
+  ],
+  nodata: [
+    'No versions here. Open a JSONL log with file writes, reads or edits.',
+    '没找到候选版本。请打开含文件写入、读取或编辑的 JSONL 日志。',
+  ],
+  large: ['Preview shortened. Saving includes the entire selected text.', '预览已截短，下载保留所选全文。'],
+  current: ['Latest in these logs', '日志内最新候选'],
+  older: ['Compared with latest', '对比日志内最新版本'],
+  same: ['Same lines as latest', '与最新候选的内容逐行相同'],
+  limited: ['Large comparison. Showing the selected text.', '对比内容过大，仅显示所选原文。'],
+  fragment: [
+    'Fragment only. The original file could not be reconstructed.',
+    '只有改动片段，不能当成整份文件。',
+  ],
+  proposed: ['Unconfirmed call. The change may never have run.', '未确认操作，可能从未实际执行。'],
+  snapshot: ['Full text recorded in a write.', '来自完整写入记录。'],
+  read: ['Captured by a read. Line endings may differ.', '来自完整读取，换行格式可能不同。'],
+  before: ['Original text just before the overwrite.', '被覆盖前的原文。'],
+  replay: [
+    'Rebuilt from edits. Check for changes outside the log.',
+    '根据编辑记录重建，请核对日志之外的改动。',
+  ],
+  noTime: ['Unknown time', '时间未知'],
+  empty: ['Empty file', '空文件'],
+  zstd: ['Use the CLI for compressed logs on this browser.', '此浏览器请使用命令行版读取压缩日志。'],
+  cap: ['Preview limit reached. Use the CLI for more results.', '已达到预览上限，请用命令行查看更多结果。'],
+  errors: [
+    'Some data was unreadable or unsupported. Results may be incomplete.',
+    '有部分记录无法读取或不支持，结果可能不完整。',
+  ],
+  titles: [
+    '',
+    {
+      read: '完整读取',
+      write: '完整写入',
+      before: '覆盖前',
+      patch: '补丁重建',
+      edit: '编辑重建',
+      missing: '缺失原稿',
+      conflict: '内容冲突',
+    },
+  ],
+}
+const $ = (id) => document.getElementById(id)
+const el = (tag, cls = '', text = '') => {
+  const node = document.createElement(tag)
+  node.className = cls
+  node.textContent = text
+  return node
+}
+let lang = navigator.language.startsWith('zh') ? 1 : 0
+const t = (key) => words[key][lang]
+let demo = true,
+  groups = new Map(),
+  selected = '',
+  current = 0,
+  preferDiff = true,
+  countLogs = 0,
+  active = null
+let warnings = new Set(),
+  toastTimer
+const shortName = (s) => s.split(/[\\/]/).pop()
+function notice(s) {
+  $('notice').hidden = !s
+  $('notice').textContent = s
+}
+function tell(s) {
+  clearTimeout(toastTimer)
+  $('toast').textContent = s
+  $('toast').hidden = false
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 2400)
+}
+function translate() {
+  document.documentElement.lang = lang ? 'zh' : 'en'
+  $('lang').textContent = lang ? 'EN' : '中文'
+  for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t)
+  $('filter').placeholder = t('filter')
+  $('filter').setAttribute('aria-label', t('filter'))
+  $('copy').title = t('copy')
+  $('copy').setAttribute('aria-label', t('copy'))
+  $('files').setAttribute('aria-label', t('choose'))
+  $('code').setAttribute('aria-label', t('plain'))
+}
+function update() {
+  let size = 0
+  for (const list of groups.values()) size += list.length
+  $('summary').textContent = lang
+    ? countLogs + ' 份日志 · ' + groups.size + ' 个文件 · ' + size + ' 条记录'
+    : countLogs +
+      ' log' +
+      (countLogs === 1 ? '' : 's') +
+      ' · ' +
+      groups.size +
+      ' file' +
+      (groups.size === 1 ? '' : 's') +
+      ' · ' +
+      size +
+      ' records'
+  $('mode').textContent = t(demo ? 'demo' : 'live')
+  $('mode').classList.toggle('live', !demo)
+  $('clear').hidden = demo
+  notice([...warnings].map(t).join(' ') || (!groups.size ? t('nodata') : ''))
+  filter()
+}
+function filter() {
+  const query = $('filter').value.trim().toLowerCase().replaceAll('\\', '/')
+  const select = $('files')
+  const names = [...groups.keys()].filter((k) =>
+    groups.get(k)[0].path.toLowerCase().replaceAll('\\', '/').includes(query),
+  )
+  select.replaceChildren()
+  for (const k of names) {
+    const v = groups.get(k)[0]
+    const name = shortName(v.path),
+      parent = v.path.slice(0, -name.length)
+    const option = el(
+      'option',
+      '',
+      safe(name + (parent ? ' · ' + parent : '') + (k.includes('\0') ? ' · ' + v.log : '')),
+    )
+    option.value = k
+    select.append(option)
+  }
+  if (!names.includes(selected)) {
+    selected = names[0] ?? ''
+    current = 0
+  }
+  select.value = selected
+  select.title = selected ? safe(groups.get(selected)[0].path) : ''
+  draw()
+}
+function stamp(v, dates) {
+  if (!v.time) return t('noTime')
+  return (dates ? v.time.slice(0, 10) + ' · ' : '') + v.time.slice(11, 16) + ' UTC'
+}
+function chosen() {
+  return groups.get(selected)?.[current]
+}
+function draw() {
+  const list = groups.get(selected) ?? [],
+    v = list[current]
+  const history = $('versions')
+  const dates = new Set(list.map((x) => x.time.slice(0, 10))).size > 1
+  history.replaceChildren()
+  $('count').textContent = list.length
+  const windowStart = Math.max(0, current - 70)
+  function jump(target, label) {
+    const btn = el('button', '', label)
+    btn.onclick = () => {
+      current = target
+      draw()
+    }
+    history.append(btn)
+  }
+  if (windowStart) jump(windowStart - 1, lang ? '更新的记录' : 'Newer records')
+  list.slice(windowStart, windowStart + 150).forEach((item, i) => {
+    const n = i + windowStart
+    const btn = el('button', 'version')
+    btn.setAttribute('aria-pressed', n === current)
+    const who = item.source === 'Claude' ? 'Claude Code' : item.source
+    const reason = lang ? t('titles')[item.reason] : title(item)
+    btn.append(
+      el('b', '', reason + (item.proposed ? ' ?' : '')),
+      el('span', '', who + ' · ' + stamp(item, dates)),
+    )
+    btn.title = safe(item.log) + ' #' + item.line
+    btn.onclick = () => {
+      current = n
+      draw()
+      history.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true })
+    }
+    history.append(btn)
+  })
+  if (windowStart + 150 < list.length) jump(windowStart + 150, lang ? '更早的记录' : 'Older records')
+  const pin = history.querySelector('[aria-pressed=true]')
+  if (pin) {
+    const r = pin.getBoundingClientRect(),
+      box = history.getBoundingClientRect()
+    if (r.left < box.left || r.right > box.right) history.scrollLeft += r.left - box.left - 12
+    if (r.top < box.top || r.bottom > box.bottom) history.scrollTop += r.top - box.top - 5
+  }
+  const code = $('code')
+  code.replaceChildren()
+  code.scrollTop = 0
+  code.scrollLeft = 0
+  $('filename').textContent = v ? safe(shortName(v.path)) : '—'
+  $('dirname').textContent = v ? safe(v.path.slice(0, -shortName(v.path).length)) : ''
+  $('save').disabled = $('copy').disabled = !v
+  const latest = list.find((x) => x.kind !== 'fragment')
+  const canDiff = v && v.kind !== 'fragment' && latest && latest !== v
+  $('diff').disabled = !canDiff
+  let diff = canDiff && preferDiff
+  let rows = diff ? difference(latest.body, v.body) : null
+  const tooBig = diff && !rows
+  diff = !!rows
+  $('diff').setAttribute('aria-pressed', diff)
+  $('plain').setAttribute('aria-pressed', !diff)
+  $('delta').textContent = ''
+  $('source').textContent = ''
+  $('status').textContent = ''
+  if (!v) {
+    code.append(el('div', 'empty', t('none')))
+    return
+  }
+  const msg =
+    v.kind === 'fragment'
+      ? 'fragment'
+      : v.proposed
+        ? 'proposed'
+        : v.reason === 'read' || v.reason === 'before'
+          ? v.reason
+          : v.kind
+  $('status').textContent = t(msg)
+  $('status').className = msg === 'fragment' || v.proposed ? 'warn' : ''
+  $('source').textContent = safe(v.log) + ' #' + v.line
+  if (diff) {
+    const plus = rows.filter((r) => r[0] === 'add').length,
+      minus = rows.filter((r) => r[0] === 'del').length
+    $('delta').textContent = plus + minus ? t('older') + '   +' + plus + '  −' + minus : t('same')
+  } else {
+    rows = split(v.body.slice(0, 200000)).map((s, i) => ['', i + 1, s])
+    $('delta').textContent = tooBig ? t('limited') : v === latest ? t('current') : stamp(v, dates)
+  }
+  const container = el('div', 'lines')
+  for (const [kind, number, line] of rows.slice(0, 2400)) {
+    const row = el('div', 'row ' + kind)
+    row.append(
+      el('i', '', number),
+      el('b', '', kind === 'del' ? '−' : kind === 'add' ? '+' : ''),
+      el('span', '', safe(line)),
+    )
+    container.append(row)
+  }
+  code.append(container)
+  if (!rows.length) code.append(el('div', 'empty', t('empty')))
+  if (rows.length > 2400 || (!diff && v.body.length > 200000)) code.append(el('div', 'empty', t('large')))
+}
+async function load(files) {
+  active?.abort()
+  const control = (active = new AbortController())
+  const { signal } = control
+  demo = !files
+  groups = new Map()
+  warnings = new Set()
+  current = countLogs = 0
+  selected = $('filter').value = ''
+  update()
+  notice(t('loading'))
+  const input = files ?? example()
+  let storage = 0,
+    count = 0,
+    tick = 0
+  for (const log of input) {
+    if (signal.aborted) return
+    let chunks
+    if (log.data) chunks = [log.data]
+    else {
+      chunks = log.stream()
+      if (/\.zstd?$/i.test(log.name)) {
+        try {
+          chunks = chunks.pipeThrough(new DecompressionStream('zstd'))
+        } catch {
+          warnings.add('zstd')
+          continue
+        }
+      }
+    }
+    try {
+      const id = countLogs++
+      const result = await scan(
+        chunks,
+        (v) => {
+          storage += v.body.length + v.path.length
+          if (++count > 16000 || storage > 32 * 1024 * 1024) throw new RangeError('limit')
+          const key = /^(?:[a-z]:[\\/]|\/|\\\\)/i.test(v.path) ? v.path : id + '\0' + v.path
+          if (!groups.has(key)) groups.set(key, [])
+          groups.get(key).push({ ...v, log: log.name })
+        },
+        {
+          signal,
+          onProgress: async (bytes) => {
+            if (performance.now() - tick > 60) {
+              tick = performance.now()
+              notice(
+                t('loading') +
+                  ' ' +
+                  countLogs +
+                  ' / ' +
+                  input.length +
+                  ' · ' +
+                  Math.ceil(bytes / 1048576) +
+                  ' MiB',
+              )
+              await new Promise((resolve) => setTimeout(resolve, 0))
+            }
+          },
+        },
+      )
+      if (result.bad || result.skipped || result.unsupported || result.unmatched) warnings.add('errors')
+    } catch (e) {
+      if (signal.aborted) return
+      if (e instanceof RangeError && e.message === 'limit') {
+        warnings.add('cap')
+        break
+      }
+      warnings.add('errors')
+    }
+  }
+  if (signal.aborted) return
+  for (const list of groups.values()) list.sort(compare)
+  selected = groups.keys().next().value ?? ''
+  const list = groups.get(selected) ?? []
+  current = Math.max(
+    0,
+    list.findIndex((v) => v.reason === 'before'),
+  )
+  preferDiff = true
+  update()
+}
+$('filter').oninput = filter
+$('files').onchange = (e) => {
+  selected = e.target.value
+  current = 0
+  filter()
+}
+$('diff').onclick = () => {
+  preferDiff = true
+  draw()
+}
+$('plain').onclick = () => {
+  preferDiff = false
+  draw()
+}
+$('lang').onclick = () => {
+  lang = 1 - lang
+  translate()
+  update()
+}
+$('guide').onclick = () => $('about').showModal()
+$('open').onclick = () => $('picker').click()
+$('picker').onchange = (e) => {
+  const list = [...e.target.files]
+  e.target.value = ''
+  if (list.length) load(list)
+}
+$('clear').onclick = () => load()
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(chosen().body)
+    tell(t('copied'))
+  } catch {
+    tell(t('noCopy'))
+  }
+}
+$('save').onclick = () => {
+  const v = chosen()
+  const a = el('a')
+  a.href = URL.createObjectURL(new Blob([v.body], { type: 'text/plain;charset=utf-8' }))
+  a.download =
+    'lostpatch-' +
+    shortName(v.path)
+      .replace(/[^\p{L}\p{N}_.-]/gu, '_')
+      .slice(0, 90) +
+    (v.kind === 'fragment' ? '.fragment' : '.recovered') +
+    '.txt'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+window.ondragover = (e) => {
+  e.preventDefault()
+  $('overlay').hidden = false
+}
+window.ondragleave = (e) => {
+  if (!e.relatedTarget) $('overlay').hidden = true
+}
+window.ondrop = (e) => {
+  e.preventDefault()
+  $('overlay').hidden = true
+  if (e.dataTransfer.files.length) load([...e.dataTransfer.files])
+}
+translate()
+load()
+
+})()</script>
+</body>
+</html>

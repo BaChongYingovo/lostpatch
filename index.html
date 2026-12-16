@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-bQ9iZl4Jvjfb8uoicVZLFaACUXjBJo02Azw4Ks9uxe8='; script-src 'sha256-hdgLb1Uo+JuH9NqmfS74yXEweTxm4HfCKfYrMoN14ms='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-bQ9iZl4Jvjfb8uoicVZLFaACUXjBJo02Azw4Ks9uxe8='; script-src 'sha256-+Rtef+PP7UIafg0OFr81zw/+sX2jbRS3ym5aiiH4RsM='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Find earlier file versions in local Codex, Claude Code and DeepSeek Harness sessions. No uploads.">
 <title>LostPatch · Find overwritten code in Codex and Claude Code logs</title>
@@ -510,6 +510,9 @@ function codexResult(payload) {
   const summary = Array.isArray(v) ? v.map((x) => x?.text).join('\n') : (v?.output ?? raw)
   if (v?.metadata?.exit_code != null) return v.metadata.exit_code === 0 ? 'yes' : 'no'
   if (!str(summary)) return 'unknown'
+  const exit = /^Exit code: (-?\d+)\b/.exec(summary)
+  if (exit) return Number(exit[1]) === 0 ? 'yes' : 'no'
+  if (/^(?:unsupported (?:custom tool|function) call:|approval request failed\b)/im.test(summary)) return 'no'
   if (
     /^(?:Script error:|.*(?:verification failed|failed to apply|apply_patch failed|aborted|rejected|patch failed|error:))/im.test(
       summary,
@@ -540,11 +543,12 @@ class Session {
   }
   record(meta, kind, reason, body) {
     if (!str(body) || body.length > LIMIT) {
+      if (kind !== 'fragment') this.forget(meta.key)
       this.stats.skipped++
       return
     }
     const version = { ...meta, kind, reason, body }
-    if (kind !== 'fragment') {
+    if (kind !== 'fragment' && reason !== 'deleted') {
       this.forget(meta.key)
       while (this.units + body.length > LIMIT * 6 || this.bases.size >= 8000)
         this.forget(this.bases.keys().next().value)
@@ -577,6 +581,7 @@ class Session {
       this.record(v, 'snapshot', 'before', extra.originalFile)
     const base = this.bases.get(key)
     this.forget(key)
+    if (c.op === 'delete' && str(c.body) && !v.proposed) return this.record(v, 'snapshot', 'deleted', c.body)
     if (c.op === 'delete' || c.op === 'gap') return
     if (extra?.userModified || (str(extra?.content) && extra.content !== c.body)) {
       this.stats.skipped++
@@ -637,24 +642,40 @@ class Session {
     for (const c of entry.changes) this.change(entry.meta, c, c.op === 'read' ? extra?.file : extra)
   }
 
+  // Both Codex history formats can include text even on a failed delete.
+  // Read the outcome first. A later tool output describes the same operation.
+  fileChange(id, event) {
+    if (!str(id) || !id) return
+    const failed = ['failed', 'declined', 'cancelled', 'canceled', 'rejected', 'aborted'].includes(
+      event.status,
+    )
+    if (event.success === false || failed) {
+      this.take(id)
+      this.stats.failed++
+      return
+    }
+    const confirmed = event.success === true || event.status === 'completed'
+    const changes = []
+    for (const [path, op] of Object.entries(event.changes ?? {})) {
+      if (op?.type === 'add' && str(op.content)) changes.push({ op: 'write', path, body: op.content })
+      else if (op?.type === 'update' && str(op.unified_diff))
+        changes.push({ op: 'patch', path, body: op.unified_diff, move: op.move_path })
+      else if (op?.type === 'delete') changes.push({ op: 'delete', path, body: op.content })
+      else changes.push({ op: 'gap', path })
+    }
+    if (changes.length) {
+      this.take(id)
+      this.queue(id, 'Codex', changes)
+    }
+    this.complete(id, 'Codex', confirmed ? 'yes' : 'unknown')
+  }
+
   codex(p) {
     if (!p) return
     const id = p.call_id
-    if (p.type === 'patch_apply_end') {
-      if (p.success === false) return this.complete(id, 'Codex', 'no')
-      const changes = []
-      for (const [path, op] of Object.entries(p.changes ?? {})) {
-        if (op?.type === 'add' && str(op.content)) changes.push({ op: 'write', path, body: op.content })
-        if (op?.type === 'update' && str(op.unified_diff))
-          changes.push({ op: 'patch', path, body: op.unified_diff, move: op.move_path })
-        if (op?.type === 'delete') changes.push({ op: 'delete', path })
-      }
-      if (changes.length) {
-        this.take(id)
-        this.queue(id, 'Codex', changes)
-      }
-      return this.complete(id, 'Codex', p.success === true ? 'yes' : 'unknown')
-    }
+    if (p.type === 'patch_apply_end') return this.fileChange(id, p)
+    if (p.type === 'item_completed' && p.item?.type === 'FileChange')
+      return this.fileChange(p.item.id, p.item)
     if (p.type === 'custom_tool_call_output' || p.type === 'function_call_output') {
       if (this.pending.has(id)) this.complete(id, 'Codex', codexResult(p))
       return
@@ -820,6 +841,24 @@ function example() {
       payload: { type: 'custom_tool_call_output', call_id: 'p1', output: 'Done!' },
     },
     {
+      type: 'event_msg',
+      timestamp: ts(15),
+      payload: {
+        type: 'item_completed',
+        item: {
+          type: 'FileChange',
+          id: 'coupon',
+          status: 'completed',
+          changes: {
+            [cwd + '/src/coupon.ts']: {
+              type: 'delete',
+              content: 'export const coupon = (price: number) => Math.max(0, price - 10)\n',
+            },
+          },
+        },
+      },
+    },
+    {
       type: 'response_item',
       timestamp: ts(17),
       payload: {
@@ -913,10 +952,12 @@ function safe(text) {
   )
 }
 function title(v) {
+  if (v.reason === 'backup') return 'Backup v' + v.backupVersion
   return (
     {
       read: 'Full read',
       before: 'Before write',
+      deleted: 'Before delete',
       write: 'Full write',
       patch: 'Patch replay',
       edit: 'Edit replay',
@@ -1040,6 +1081,7 @@ const words = {
   snapshot: ['Full text recorded in a write.', '来自完整写入记录。'],
   read: ['Captured by a read. Line endings may differ.', '来自完整读取，换行格式可能不同。'],
   before: ['Original text just before the overwrite.', '被覆盖前的原文。'],
+  deleted: ['Text recorded by Codex before deleting this file.', 'Codex 删除该文件前记录的原文。'],
   replay: [
     'Rebuilt from edits. Check for changes outside the log.',
     '根据编辑记录重建，请核对日志之外的改动。',
@@ -1061,6 +1103,7 @@ const words = {
       read: '完整读取',
       write: '完整写入',
       before: '覆盖前',
+      deleted: '删除前',
       patch: '补丁重建',
       edit: '编辑重建',
       missing: '缺失原稿',
@@ -1264,7 +1307,7 @@ function draw() {
       ? 'fragment'
       : v.proposed
         ? 'proposed'
-        : v.reason === 'read' || v.reason === 'before'
+        : v.reason === 'read' || v.reason === 'before' || v.reason === 'deleted'
           ? v.reason
           : v.kind
   $('status').textContent = t(msg) + (msg === 'fragment' && v.proposed ? ' ' + t('proposed') : '')

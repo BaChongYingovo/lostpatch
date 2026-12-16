@@ -205,6 +205,7 @@ test('demo uses no private logs, changes no files, and labels incomplete edits',
   assert.equal(deleted.path, '/demo/orbit/src/coupon.ts')
   assert.equal(deleted.proposed, false)
   const restored = run('--demo', 'coupon.ts', '--show', deleted.id)
+  assert.match(run('--demo', 'coupon.ts').stdout, /1 candidate\n/)
   assert.match(restored.stderr, /Before delete/)
   assert.equal(restored.stdout, 'export const coupon = (price: number) => Math.max(0, price - 10)\n')
   assert.deepEqual(readdirSync(dir), [])

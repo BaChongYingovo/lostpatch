@@ -1,16 +1,39 @@
 import { example } from '../src/demo.mjs'
 import { scan } from '../src/stream.mjs'
-import { compare, safe, title, removedParts } from '../src/present.mjs'
+import { compare, safe, title, removedParts, matches } from '../src/present.mjs'
 import { difference, split } from './diff.mjs'
 
 const words = {
   local: ['Local only', '仅在本机处理'],
   open: ['Open logs', '打开日志'],
+  searchFolder: ['Search a folder', '搜索文件夹'],
+  chooseFolder: ['Choose a session folder', '选择会话文件夹'],
+  fileLabel: ['Filename or path, e.g. src/invoice.ts', '文件名或路径，例如 src/invoice.ts'],
+  folderPrivacy: [
+    'Choose only the session folder you want to search. Your browser will share its files with this tab. LostPatch reads JSONL logs locally and keeps only matches in the results.',
+    '请只选择要查的会话文件夹。浏览器会让本页访问所选目录下的文件，LostPatch 在本机读取 JSONL 日志，只在结果中保留匹配项。',
+  ],
+  folder: ['Folder search', '文件夹搜索'],
+  another: ['Search for another file', '重新搜索'],
+  noLogs: [
+    'No .jsonl, .jsonl.zst or .jsonl.zstd logs in the selected folder.',
+    '所选目录里没有 .jsonl、.jsonl.zst 或 .jsonl.zstd 日志。',
+  ],
+  noFolderMatch: [
+    'No matching version in the scanned logs. Try the filename alone or another session folder.',
+    '在已扫描的日志中没找到匹配版本。可以只填文件名，或试试另一个会话目录。',
+  ],
+  demoFilter: ['Filter demo…', '筛选示例文件…'],
+  noExample: [
+    'No match in the example. Your local files have not been searched.',
+    '示例里没有这个文件。还没有搜索你的本机日志。',
+  ],
+  cancel: ['Cancel', '取消搜索'],
   guide: ['Where are my logs?', '去哪找日志？'],
   heading: ['Find the code your agent overwrote.', '找回被 AI 覆盖的那版代码。'],
   lead: [
-    'Look through Codex, Claude Code and DSH logs for earlier versions, even without a commit. Drop session files here or explore the example below.',
-    '没有提交过也能试。拖入 Codex、Claude Code 或 DSH 会话文件，查找旧版本。也可以先试试下方示例。',
+    'Search Codex, Claude Code and DSH logs by filename, even without a commit. Drop session files here or try the example below.',
+    '没有提交过也能试。按文件名搜索 Codex、Claude Code 或 DSH 会话，或把日志拖到这里。',
   ],
   demo: ['Example', '示例'],
   live: ['Your logs', '本地日志'],
@@ -33,8 +56,12 @@ const words = {
     '仅在本页读取，不上传。请核对下载的文本，再决定如何使用。',
   ],
   guide1: [
-    'Pick session files from your home folder. On macOS, press ⌘⇧G in the file picker. On Windows, start from %USERPROFILE%.',
-    '在用户主目录中找会话文件。Mac 选择文件时按 ⌘⇧G，Windows 从 %USERPROFILE% 开始找。',
+    'Start in the session folder. On macOS press ⌘⇧G in the picker, or Ctrl+L on Linux, then paste one path below.',
+    '在文件选择框里，Mac 按 ⌘⇧G，Linux 按 Ctrl+L，粘贴下面的一条路径。',
+  ],
+  windows: [
+    'Copy a path below. In the picker, press Ctrl+L, paste the path and press Enter.',
+    '复制下面的一条路径。在选择框里按 Ctrl+L，将路径粘贴到地址栏并回车。',
   ],
   guide2: [
     'Choose one or more .jsonl or .jsonl.zstd files. Codex also has ~/.codex/archived_sessions/. For large archives use the Node 24 command line version.',
@@ -52,6 +79,7 @@ const words = {
   filter: ['Find a file…', '搜索文件名…'],
   choose: ['Select a file', '选择文件'],
   loading: ['Reading locally…', '正在本机读取…'],
+  checking: ['Looking for recorded versions…', '正在查找历史版本…'],
   none: [
     'No match. Try a different filename or open other session logs.',
     '没有找到。请换个文件名或打开其他会话日志。',
@@ -113,6 +141,8 @@ const el = (tag, cls = '', text = '') => {
 let lang = navigator.language.startsWith('zh') ? 1 : 0
 const t = (key) => words[key][lang]
 let demo = true,
+  scanning = false,
+  scope = '',
   groups = new Map(),
   selected = '',
   current = 0,
@@ -122,6 +152,15 @@ let demo = true,
 let warnings = new Set(),
   toastTimer
 const shortName = (s) => s.split(/[\\/]/).pop()
+const folderSupport = 'webkitdirectory' in $('directory')
+const windows = navigator.userAgent.includes('Windows')
+if (windows) {
+  for (const entry of document.querySelectorAll('#about dd'))
+    entry.textContent = entry.textContent.replace('~', '%USERPROFILE%').replaceAll('/', '\\')
+  document.querySelector('[data-t="guide1"]').dataset.t = 'windows'
+}
+$('find-folder').hidden = !folderSupport
+if (!folderSupport) $('open').className = 'primary'
 function notice(s) {
   $('notice').hidden = !s
   $('notice').textContent = s
@@ -136,14 +175,18 @@ function translate() {
   document.documentElement.lang = lang ? 'zh' : 'en'
   $('lang').textContent = lang ? 'EN' : '中文'
   for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t)
-  $('filter').placeholder = t('filter')
-  $('filter').setAttribute('aria-label', t('filter'))
   $('copy').title = t('copy')
   $('copy').setAttribute('aria-label', t('copy'))
   $('files').setAttribute('aria-label', t('choose'))
   $('code').setAttribute('aria-label', t('plain'))
 }
 function update() {
+  $('filter').hidden = !!scope
+  $('rescan').hidden = !scope
+  $('rescan').querySelector('span').textContent = safe(scope)
+  $('rescan').title = t('another')
+  $('filter').placeholder = t(demo ? 'demoFilter' : 'filter')
+  $('filter').setAttribute('aria-label', $('filter').placeholder)
   let size = 0
   for (const list of groups.values()) size += list.length
   $('summary').textContent = lang
@@ -157,11 +200,14 @@ function update() {
       (groups.size === 1 ? '' : 's') +
       ' · ' +
       size +
-      ' records'
-  $('mode').textContent = t(demo ? 'demo' : 'live')
+      ' record' +
+      (size === 1 ? '' : 's')
+  $('mode').textContent = t(demo ? 'demo' : scope ? 'folder' : 'live')
   $('mode').classList.toggle('live', !demo)
   $('clear').hidden = demo
-  notice([...warnings].map(t).join(' ') || (!groups.size ? t('nodata') : ''))
+  $('clear').textContent = t(scanning ? 'cancel' : 'clear')
+  if (scanning) $('summary').textContent = t('checking')
+  notice([...warnings].map(t).join(' ') || (!scope && !groups.size ? t('nodata') : ''))
   filter()
 }
 function filter() {
@@ -291,7 +337,19 @@ function draw() {
   $('source').textContent = ''
   $('status').textContent = ''
   if (!v) {
-    code.append(el('div', 'empty', t('none')))
+    if (scanning) {
+      code.append(el('div', 'empty', t('loading')))
+      return
+    }
+    const key = demo ? 'noExample' : scope ? (countLogs ? 'noFolderMatch' : 'noLogs') : 'none'
+    const empty = el('div', 'empty', t(key))
+    if (folderSupport) {
+      const again = el('button', '', t(scope ? 'another' : 'searchFolder'))
+      again.id = 'again'
+      again.onclick = () => showLookup(true)
+      empty.append(again)
+    }
+    code.append(empty)
     return
   }
   const msg =
@@ -353,15 +411,19 @@ async function* inflate(chunks, signal) {
   yield* ready
 }
 
-async function load(files) {
+async function load(files, needle = '') {
   active?.abort()
   const control = (active = new AbortController())
   const { signal } = control
+  const keep = files && !needle ? scope || $('filter').value : ''
+  scanning = true
   demo = !files
+  scope = needle
   groups = new Map()
   warnings = new Set()
   current = countLogs = 0
-  selected = $('filter').value = ''
+  selected = ''
+  $('filter').value = keep
   update()
   $('desk').setAttribute('aria-busy', 'true')
   $('desk').inert = true
@@ -370,14 +432,14 @@ async function load(files) {
   const input = files ?? example()
   let storage = 0,
     count = 0,
+    scanned = 0,
     tick = 0
   for (const log of input) {
     if (signal.aborted) return
-    let chunks
-    if (log.data) chunks = [log.data]
-    else {
-      chunks = log.stream()
-      if (/\.zstd?$/i.test(log.name)) {
+    try {
+      const id = countLogs++
+      let chunks = log.data ? [log.data] : log.stream()
+      if (!log.data && /\.zstd?$/i.test(log.name)) {
         try {
           chunks = chunks.pipeThrough(new DecompressionStream('zstd'))
         } catch {
@@ -385,17 +447,15 @@ async function load(files) {
           chunks = inflate(chunks, signal)
         }
       }
-    }
-    try {
-      const id = countLogs++
       const result = await scan(
         chunks,
         (v) => {
+          if (needle && !matches(v.path, needle)) return
           storage += v.body.length + v.path.length
           if (++count > 16000 || storage > 32 * 1024 * 1024) throw new RangeError('limit')
           const key = /^(?:[a-z]:[\\/]|\/|\\\\)/i.test(v.path) ? v.path : id + '\0' + v.path
           if (!groups.has(key)) groups.set(key, [])
-          groups.get(key).push({ ...v, log: log.name })
+          groups.get(key).push({ ...v, log: log.webkitRelativePath || log.name })
         },
         {
           signal,
@@ -409,7 +469,7 @@ async function load(files) {
                   ' / ' +
                   input.length +
                   ' · ' +
-                  Math.ceil(bytes / 1048576) +
+                  ((scanned + bytes) / 1048576).toFixed(1) +
                   ' MiB',
               )
               await new Promise((resolve) => setTimeout(resolve, 0))
@@ -417,6 +477,7 @@ async function load(files) {
           },
         },
       )
+      scanned += result.bytes
       if (result.bad || result.skipped || result.unsupported || result.unmatched) warnings.add('errors')
     } catch (e) {
       if (signal.aborted) return
@@ -428,6 +489,7 @@ async function load(files) {
     }
   }
   if (signal.aborted) return
+  scanning = false
   for (const list of groups.values()) list.sort(compare)
   selected = groups.keys().next().value ?? ''
   const list = groups.get(selected) ?? []
@@ -461,7 +523,39 @@ $('lang').onclick = () => {
   translate()
   update()
 }
-$('guide').onclick = () => $('about').showModal()
+function showLookup(search) {
+  $('lookup').hidden = $('folder-action').hidden = !search
+  $('tips').hidden = search
+  $('dialog-title').textContent = t(search ? 'searchFolder' : 'guide')
+  $('needle').value = scope || $('filter').value.trim()
+  $('about').showModal()
+  if (search) {
+    $('needle').focus()
+    $('needle').select()
+  }
+}
+$('guide').onclick = () => showLookup(false)
+$('find-folder').onclick = $('rescan').onclick = () => showLookup(true)
+$('lookup').onsubmit = (e) => {
+  e.preventDefault()
+  if (!$('needle').value.trim()) {
+    $('needle').value = ''
+    $('needle').reportValidity()
+    return
+  }
+  $('directory').click()
+}
+$('directory').onchange = (e) => {
+  if (!e.target.files.length) return
+  const logs = [...e.target.files].filter((file) => /\.jsonl(?:\.zstd?)?$/i.test(file.name))
+  e.target.value = ''
+  const needle = $('needle').value.trim()
+  $('about').close()
+  if (needle) load(logs, needle)
+}
+$('about').onclose = () => {
+  $('needle').value = ''
+}
 $('open').onclick = () => $('picker').click()
 $('picker').onchange = (e) => {
   const list = [...e.target.files]

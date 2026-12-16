@@ -20,6 +20,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
   <symbol id="back" viewBox="0 0 24 24"><path d="M3 9h13a5 5 0 0 1 0 10H7M9 3 3 9l6 6"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v2M3 19h16l3-9H6z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
   <symbol id="shield" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6zM8.5 12l2 2 5-5"/></symbol>
@@ -44,7 +45,8 @@
     </div>
     <div class="actions">
       <input type="file" id="picker" multiple hidden>
-      <button id="open" class="primary"><svg><use href="#folder"/></svg><span data-t="open"></span></button>
+      <button id="find-folder" class="primary" hidden><svg><use href="#search"/></svg><span data-t="searchFolder"></span></button>
+      <button id="open" class="secondary"><svg><use href="#folder"/></svg><span data-t="open"></span></button>
       <button id="guide"><svg><use href="#help"/></svg><span data-t="guide"></span></button>
     </div>
   </section>
@@ -57,6 +59,7 @@
     <aside>
       <div class="find">
         <input id="filter" autocomplete="off" spellcheck="false" type="search">
+        <button id="rescan" hidden><svg><use href="#search"/></svg><span></span></button>
         <select id="files"></select>
       </div>
       <h2><svg><use href="#clock"/></svg><span data-t="history"></span><span id="count"></span></h2>
@@ -89,18 +92,31 @@
   <p class="foot"><svg><use href="#shield"/></svg><span data-t="foot"></span></p>
   <noscript>Enable JavaScript to parse the files locally. Or use the LostPatch command line tool.</noscript>
 </main>
-<dialog id="about">
+<dialog id="about" aria-labelledby="dialog-title">
   <form method="dialog"><button id="close" aria-label="Close" value="close">×</button></form>
-  <h2 data-t="guide"></h2>
+  <h2 id="dialog-title"></h2>
+  <form id="lookup" hidden>
+    <label for="needle" data-t="fileLabel"></label>
+    <input id="needle" placeholder="invoice.ts" autocomplete="off" spellcheck="false" required maxlength="4096">
+    <input type="file" id="directory" webkitdirectory multiple hidden>
+  </form>
   <p data-t="guide1"></p>
   <dl>
     <dt>Codex</dt><dd>~/.codex/sessions/</dd>
     <dt>Claude Code</dt><dd>~/.claude/projects/</dd>
     <dt>DSH</dt><dd>~/.dsh/sessions/</dd>
   </dl>
-  <p data-t="guide2"></p>
-  <p data-t="guide3"></p>
-  <p data-t="guide4"></p>
+  <section id="tips">
+    <p data-t="guide2"></p>
+    <p data-t="guide3"></p>
+    <p data-t="guide4"></p>
+  </section>
+  <section id="folder-action" hidden>
+    <p data-t="folderPrivacy"></p>
+    <button id="choose-folder" form="lookup" type="submit" class="primary">
+      <svg><use href="#folder"/></svg><span data-t="chooseFolder"></span>
+    </button>
+  </section>
 </dialog>
 <div id="overlay" hidden data-t="drop"></div>
 <div role="status" id="toast" hidden></div>

@@ -23,14 +23,23 @@ LostPatch 从 Codex、Claude Code 和 DeepSeek Harness 已有的本地记录里�
 2. 选「补丁重建」，查看从另一个 Codex 会话独立拼出的同一份代码。
 3. 点「原文」，再点「下载副本」。核对下载的文本后再使用。
 
-要查自己的记录，建议下载 [LostPatch.html](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html)，断网打开，选一份或多份会话文件。每次选择都会替换当前列表。页面没有统计脚本，也不会上传日志。**不要把真实日志贴进 Issue 或发给陌生人**，里面可能含有私有代码、对话和密钥。
+页面没有统计脚本，也不会上传日志。**不要把真实日志贴进 Issue 或发给陌生人**，里面可能含有私有代码、对话和密钥。
 
 ## 只记得文件名
+
+1. 下载 [LostPatch.html](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html)，断网打开。
+2. 点「搜索文件夹」，填入文件名，例如 `cart.ts`。重名时可以填 `src/cart.ts` 缩小范围。
+3. 选择对应工具的会话目录。例如选 `~/.codex/sessions/`，就能跨日期查找。浏览器会让本页访问所选目录下的文件，请只选要查的会话文件夹。
+4. 核对项目路径和版本，点「下载副本」。点「清空列表」回到示例。
+
+网页只读取 JSONL 日志，结果里只保留匹配项。浏览器没有文件夹入口时，点「打开日志」或直接拖入会话文件。每次选择都会替换当前列表。
+
+### 用命令行搜
 
 装有 Node 和 npm 时，直接搜你记得的文件名。首次运行从 GitHub 下载工具，日志留在本机。
 
 ```sh
-npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.3.0" cart.ts
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.4.0" cart.ts
 ```
 
 离线使用请下载 [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs)，推荐使用 Node 24。在下载目录里执行同样的搜索，不需要安装依赖或配置 API 密钥。
@@ -91,6 +100,8 @@ node lostpatch.mjs tax.ts --save ID --part 1 --out tax.fragment.txt
 ## 这些结果能信到什么程度
 
 我们在真实 Codex 会话里[做了一次受控演练](RECOVERY.md)。一个未提交的测试文件经历三版修改，中间版本需要从补丁重建。导出后三版都与当时记录的哈希一致。这次演练不能推算日常恢复率。
+
+**用过 v0.3.0 查 Codex 桌面端记录？** 建议用当前版重查。旧版可能[重复应用同一次修改](RECOVERY.md#when-the-same-edit-appears-twice)，导致后续版本缺失。
 
 | 标记 | 如何理解 |
 | --- | --- |

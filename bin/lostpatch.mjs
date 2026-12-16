@@ -188,13 +188,13 @@ async function main() {
   const list = versions.sort((a, b) => compare(a, b) || a.id.localeCompare(b.id)).slice(0, limit)
   if (o.json) console.log(JSON.stringify({ versions: list, total: versions.length, stats }))
   else {
+    const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's')
     console.log(
       (o.demo ? 'LostPatch demo' : 'LostPatch') +
         ' · ' +
-        (backupMode ? stats.backups + ' backups' : stats.logs + ' logs') +
+        (backupMode ? count(stats.backups, 'backup') : count(stats.logs, 'log')) +
         ' · ' +
-        versions.length +
-        ' candidates',
+        count(versions.length, 'candidate'),
     )
     for (const v of list) {
       const stamp = v.time ? v.time.slice(0, 16).replace('T', ' ') + 'Z' : 'time unknown     '

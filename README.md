@@ -23,14 +23,23 @@ Open the [example](https://bachongyingovo.github.io/lostpatch/). In this synthet
 2. Choose **Patch replay** to see the same implementation rebuilt independently from a Codex patch.
 3. Switch to **File** and choose **Save a copy**. Check the downloaded text before using it.
 
-For your own files, download [LostPatch.html](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html), open it offline, and drop in one or more session files. Each selection replaces the previous view. The viewer contains no analytics, external scripts or network client. **Keep your logs private.** They can contain source code, prompts and credentials.
+**Keep your logs private.** They can contain source code, prompts and credentials. The viewer contains no analytics, external scripts or network client.
 
 ## Can't remember which session?
+
+1. Download [LostPatch.html](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/LostPatch.html) and open it offline.
+2. Select **Search a folder**. Enter a filename like `cart.ts`, or a path ending like `src/cart.ts` to narrow the results.
+3. Choose the session directory for your agent. For example, select `~/.codex/sessions/` to search across dates. Choose only a folder you trust. Your browser gives the tab access to files under it.
+4. Check the project path and version, then **Save a copy**. Clear the list to go back to the example.
+
+The viewer reads JSONL logs and keeps matching versions in the results. If folder selection is unavailable, use **Open logs** or drop in individual files. Each selection replaces the previous view.
+
+### Prefer the terminal?
 
 With Node and npm, search by the filename you remember. The first run downloads the tool from GitHub. Your logs stay local.
 
 ```sh
-npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.3.0" cart.ts
+npx --yes --ignore-scripts "github:BaChongYingovo/lostpatch#v0.4.0" cart.ts
 ```
 
 For an offline machine, download [lostpatch.mjs](https://github.com/BaChongYingovo/lostpatch/releases/latest/download/lostpatch.mjs). Use Node 24 for all three formats. In the download directory, run the same search.
@@ -91,6 +100,8 @@ The optional [LostPatch skill](https://github.com/BaChongYingovo/lostpatch/relea
 ## How much should I trust a result?
 
 We [tried recovering three versions of one uncommitted file](RECOVERY.md) in a real Codex session. The middle version survived only as a patch. All three matched the hashes recorded at the time.
+
+**Used v0.3.0 with Codex Desktop?** Re-scan with the current version. The [same change could be replayed twice](RECOVERY.md#when-the-same-edit-appears-twice), hiding later versions.
 
 | Label | Evidence |
 | --- | --- |

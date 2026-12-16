@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright, expect
@@ -73,9 +74,60 @@ def check(browser, width, locale):
     assert recovered.value.path().read_bytes()==b'export const coupon = (price: number) => Math.max(0, price - 10)\n'
     find('#filter').fill('missing')
     expect(find('#save')).to_be_disabled()
+    expect(find('#again')).to_be_visible()
     find('#picker').set_input_files([log(name,data) for name,data in demo])
     expect(find('#clear')).to_be_visible()
+    expect(find('#filter')).to_have_value('missing')
+    expect(find('#save')).to_be_disabled()
+    find('#filter').fill('')
     expect(find('#versions button')).to_have_count(4)
+    # A filename should be enough even across different session dates.
+    find('#filter').fill('invoice.ts')
+    find('#again').click()
+    expect(find('#needle')).to_have_value('invoice.ts')
+    with tempfile.TemporaryDirectory() as tmp:
+        folder=Path(tmp)
+        for i in range(12):
+            child=folder / '2026' / '02' / f'{i+1:02d}'
+            child.mkdir(parents=True)
+            text=write('/app/src/invoice.ts','correct file 🌿') if i==7 else write('/else/other.ts','unrelated')
+            (child/'session.jsonl').write_text(text,encoding='utf8')
+        (folder/'ignore.txt').write_text(write('/app/src/invoice.ts','wrong file'),encoding='utf8')
+        with page.expect_file_chooser() as chooser:
+            find('#choose-folder').click()
+        chooser.value.set_files(folder)
+        expect(find('#code')).to_contain_text('correct file')
+        expect(find('#summary')).to_contain_text('12')
+        expect(find('#files option')).to_have_count(1)
+        expect(find('#versions button')).to_have_count(1)
+        expect(find('#source')).to_contain_text('08/session.jsonl')
+        expect(find('#rescan')).to_contain_text('invoice.ts')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        with page.expect_download() as d:
+            find('#save').click()
+        assert d.value.path().read_bytes()=='correct file 🌿'.encode()
+        find('#rescan').click()
+        find('#needle').fill('absent.ts')
+        with page.expect_file_chooser() as chooser:
+            find('#choose-folder').click()
+        chooser.value.set_files(folder)
+        expect(find('#again')).to_be_visible()
+        expect(find('#summary')).to_contain_text('12')
+        expect(find('#files option')).to_have_count(0)
+        expect(find('#save')).to_be_disabled()
+        expect(find('#code')).not_to_contain_text('.jsonl.zst')
+        no_logs=folder/'empty'
+        no_logs.mkdir()
+        (no_logs/'not-a-session.txt').write_text(write('/app/absent.ts','not JSONL'),encoding='utf8')
+        find('#again').click()
+        with page.expect_file_chooser() as chooser:
+            find('#choose-folder').click()
+        chooser.value.set_files(no_logs)
+        expect(find('#code')).to_contain_text('.jsonl.zst')
+        expect(find('#save')).to_be_disabled()
+        find('#clear').click()
+        expect(find('#versions button')).to_have_count(4)
+        expect(find('#filter')).to_have_value('')
     # Neither the filename nor any content should be interpreted as HTML.
     literal='</script><img src="https://example.invalid/x" onerror="alert(1)">\n🪐星空'
     rows=write('/work/one/page.ts',literal)+'bad json\n'+write('/work/two/page.ts','other')
@@ -107,6 +159,27 @@ def check(browser, width, locale):
     find('#clear').click()
     expect(find('#clear')).to_be_hidden()
     expect(find('#versions button')).to_have_count(4)
+    if width==1360:
+        # Hold a stream briefly so the loading and cancellation states are deterministic.
+        page.evaluate("""() => {
+          const original=File.prototype.stream
+          File.prototype.stream=function(){
+            const s=original.call(this)
+            return s.pipeThrough(new TransformStream({async transform(chunk,ctrl){
+              await new Promise(resolve=>setTimeout(resolve,150))
+              ctrl.enqueue(chunk)
+            }}))
+          }
+        }""")
+        find('#picker').set_input_files(log('slow.jsonl',write('/scratch/stale.ts','stale result')))
+        expect(find('#desk')).to_have_attribute('aria-busy','true')
+        expect(find('#again')).to_have_count(0)
+        find('#clear').click()
+        expect(find('#desk')).to_have_attribute('aria-busy','false')
+        expect(find('#versions button')).to_have_count(4)
+        find('#picker').set_input_files(log('fresh.jsonl',write('/scratch/fresh.ts','fresh result')))
+        expect(find('#code')).to_contain_text('fresh result')
+        expect(find('#files option')).to_have_count(1)
     assert not requests and not errors, (requests, errors)
     ctx.close()
     print('Passed offline',width,locale)

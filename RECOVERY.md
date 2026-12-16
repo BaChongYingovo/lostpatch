@@ -51,6 +51,14 @@ Use the ID from your own listing. If this client wrote its changes through a she
 
 This controlled recovery from one real log cannot establish a success rate. A shell edit or a human edit between recorded patches can make a replay silently stale.
 
+## When the same edit appears twice
+
+We kept the original three reference digests. When we ran the same log through v0.3.0, it returned six entries but only **two** of the three distinct reference texts. The client had recorded both an outer `exec` proposal and a nested `FileChange` with another ID. Applying the proposal after the recorded change broke the next replay.
+
+In v0.4.0, a file-change event takes precedence over still-pending wrapper proposals for the same path. The corrected CLI and the offline viewer both returned all three reference texts, with no duplicate entry. The regression is covered by a [three-edit test](test/session.test.mjs) and [1,000 generated operations](test/properties.test.mjs).
+
+If you used v0.3.0, keep any copies you already reviewed and search again. Some speculative versions can disappear when a recorded outcome supersedes a proposal. Missing or ambiguous edits can still leave only fragments.
+
 ## A file the agent only deleted
 
 We created an untracked 44-byte UTF-8 file **before** starting Codex CLI. The CLI then created and edited a second file, and deleted the first. A loopback test server supplied fixed tool calls. Codex CLI executed them and wrote its own session logs. No model evaluated the results.

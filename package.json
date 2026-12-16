@@ -1,6 +1,6 @@
 {
   "name": "lostpatch",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Find old file versions in local Codex, Claude Code and DeepSeek Harness logs.",
   "license": "MIT",
   "repository": "github:BaChongYingovo/lostpatch",

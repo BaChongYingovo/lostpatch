@@ -23,6 +23,7 @@ File labels never authorize filesystem access. Each log gets its own session obj
 - A hunk anchored to `target()` might uniquely match a different function in a stale base. A missing anchor blocks replay.
 - Two live calls may share an identifier in a malformed transcript. Drop the pending chain instead of assigning the first result to the second call.
 - Codex can record complete file content even when a deletion fails. Check the outcome before treating the content as a version. A completed file change can arrive between the original request and the generic tool output. Count it once.
+- Desktop wrappers can have a different ID from the patch they execute. While a wrapper is pending, a native event supersedes proposed changes for its exact paths. Other paths in a multi-file proposal remain unconfirmed. This conservative rule can discard an unrelated pending proposal for the same path. A late event that arrives after the wrapper has already finished can still be ambiguous.
 - A terminal or human edit can happen between two successful recorded edits without touching their context. Both patches can apply cleanly and the reconstruction can still be stale. No parser can infer the unrecorded edit from these events alone.
 - A read can omit the last newline or normalize CRLF. A text match does not necessarily imply byte identity.
 
@@ -54,7 +55,7 @@ python scripts/pack-skill.py
 
 The optional final command packages the standalone CLI, MIT license and skill instructions. Python uses only its standard library.
 
-The seeded tests include 1,000 edit and patch round trips, 4,000 state transitions, 1,000 Codex deletion cases, 1,000 deleted-span examples and 500 comparisons with repeated lines. They are bounded checks. They do not prove recovery on arbitrary transcripts.
+The seeded tests include 1,000 edit and patch round trips, 4,000 state transitions, 1,000 Codex deletion cases, 1,000 nested desktop operations, 1,000 deleted-span examples and 500 comparisons with repeated lines. They are bounded checks. They do not prove recovery on arbitrary transcripts.
 
 With Playwright for Python and its Chromium browser already installed, run `python scripts/check-browser.py`. Set `BROWSER_CHANNEL=msedge` to use an installed Microsoft Edge. The smoke test runs offline, uses synthetic logs, checks two languages and four widths, and compares downloads byte for byte.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-bQ9iZl4Jvjfb8uoicVZLFaACUXjBJo02Azw4Ks9uxe8='; script-src 'sha256-+Rtef+PP7UIafg0OFr81zw/+sX2jbRS3ym5aiiH4RsM='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-TKG7eWrgGGZScRaJVuWChZtd9HLqYPfO/XL1ozgFNjs='; script-src 'sha256-VUpua5UUTjwHQoQYI+uu+ShXhX0mlGUj81OajMllmgQ='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Find earlier file versions in local Codex, Claude Code and DeepSeek Harness sessions. No uploads.">
 <title>LostPatch · Find overwritten code in Codex and Claude Code logs</title>
@@ -43,11 +43,13 @@ button:hover:not(:disabled),a:hover {color:var(--pine)}
 h1 {font-size:clamp(36px,4vw,51px);line-height:1.1;letter-spacing:-.05em;font-weight:740}
 :lang(zh) h1 {letter-spacing:-.035em}
 .intro p {color:var(--muted);font-size:16px;max-width:745px;margin-top:13px;text-wrap:pretty}
-.actions {display:grid;gap:11px;flex-shrink:0;min-width:182px}
+.actions {display:grid;grid-template-columns:auto auto;gap:11px;flex-shrink:0;min-width:182px}
 .primary,.save,.square {border-radius:9px;padding:0 19px;height:41px;white-space:nowrap}
 .primary {font-size:16px;height:49px;background:var(--ink);color:white}
 .primary:hover:not(:disabled) {background:var(--pine);color:white}
-#guide {color:var(--muted);font-size:13px;font-weight:500}
+.secondary {border:1px solid #bcc7c0;border-radius:9px;padding:0 15px;height:49px;white-space:nowrap}
+.secondary:hover {background:#edf1ea}
+#guide {color:var(--muted);font-size:13px;font-weight:500;grid-column:1/-1}
 #guide svg {width:16px}
 .bar {font-size:14px;min-height:31px;margin-bottom:11px;color:var(--muted)}
 .bar>div {gap:12px;flex-wrap:wrap}
@@ -58,6 +60,9 @@ h1 {font-size:clamp(36px,4vw,51px);line-height:1.1;letter-spacing:-.05em;font-we
 #desk {display:grid;grid-template-columns:272px minmax(0,1fr);border:1px solid #d6dbd4;border-radius:18px;overflow:hidden;background:white;box-shadow:0 12px 32px #192a2310,0 2px 3px #192a2305}
 aside {min-width:0;background:#fafbf8;border-right:1px solid var(--line)}
 .find {display:grid;gap:9px;padding:20px 19px 16px}
+#rescan {min-width:0;background:#edf5ef;color:var(--pine);height:38px;padding:0 10px;justify-content:flex-start;border-radius:7px}
+#rescan span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+#rescan svg {width:16px}
 input,select {min-width:0;max-width:100%;width:100%;background:white;color:var(--ink);border:1px solid #cdd4ce;font:inherit;font-size:14px;border-radius:7px;height:38px;padding:0 9px;text-overflow:ellipsis}
 select {font-family:var(--mono);font-weight:600;cursor:pointer;text-align:left}
 option {direction:ltr}
@@ -99,19 +104,24 @@ aside h2 {padding:0 21px 9px;font-size:14px}
 .add b {color:#087346}
 .del b {color:#b8292e}
 .empty {padding:12px 24px;white-space:normal;font:14px/1.6 system-ui;color:var(--muted)}
+#again {margin-top:14px;color:var(--pine);text-decoration:underline;text-underline-offset:4px}
 .evidence {padding:16px 23px;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 #source {font:12px var(--mono);overflow-wrap:anywhere}
 #status {color:var(--pine);font-weight:550}
 #status.warn {color:#8b4b11}
 .foot {font-size:13px;justify-content:center;color:var(--muted);margin:20px 0 30px}
 .foot svg {width:16px}
-dialog {border:0;max-width:min(520px,92vw);color:var(--ink);padding:28px;border-radius:16px;box-shadow:0 12px 80px #16241e26}
+dialog {border:0;width:min(520px,92vw);max-width:100%;color:var(--ink);padding:28px;border-radius:16px;box-shadow:0 12px 80px #16241e26}
 dialog::backdrop {background:#192c2655;backdrop-filter:blur(4px)}
 #close {float:right;height:28px;width:28px;font-size:24px;border-radius:8px;background:var(--paper)}
 dialog h2 {font-size:20px}
 dialog p {margin-top:16px;font-size:14px;color:var(--muted)}
 dl {padding:15px;background:var(--paper);border-radius:10px;display:grid;grid-template-columns:auto 1fr;gap:9px;align-items:center;font-size:13px}
-dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
+dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere;user-select:all}
+#lookup label {display:block;margin:18px 0 6px;font-weight:600;font-size:14px}
+#needle {font:15px var(--mono);height:43px}
+#choose-folder {width:100%;margin-top:19px}
+#folder-action p {font-size:13px}
 #toast {position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 22px;border-radius:10px;background:var(--ink);color:white}
 #overlay {position:fixed;inset:12px;background:#e7f5edf5;color:var(--pine);border:2px dashed currentColor;display:grid;place-items:center;pointer-events:none;border-radius:16px;font-weight:700;font-size:24px}
 @media(max-width:820px) {
@@ -122,13 +132,21 @@ dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
   .version {padding:10px 8px;column-gap:7px}
   .find {padding-inline:12px}
 }
+@media(max-width:920px) {
+  .actions {grid-template-columns:1fr}
+}
 @media(max-width:690px) {
   header {height:65px}
   .tools {gap:13px}
   .privacy {display:none}
   .hero {align-items:stretch;flex-direction:column;gap:16px;padding:26px 0 20px}
-  .actions {display:flex;flex-wrap:wrap;gap:14px}
-  .primary {font-size:14px;height:43px;padding-inline:15px}
+  .actions {display:grid;grid-template-columns:1.3fr 1fr;gap:9px}
+  .primary,.secondary {font-size:14px;height:43px;padding-inline:10px}
+  dialog {padding:21px}
+  dl {grid-template-columns:1fr;gap:5px;padding:12px}
+  dt {font-weight:600}
+  dd {font-size:12px;margin-bottom:6px}
+  #needle {font-size:16px}
   .bar {font-size:12px;align-items:start}
   .bar>div {gap:6px}
   .intro p {margin-top:10px}
@@ -164,6 +182,7 @@ dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
 <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
   <symbol id="back" viewBox="0 0 24 24"><path d="M3 9h13a5 5 0 0 1 0 10H7M9 3 3 9l6 6"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v2M3 19h16l3-9H6z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
   <symbol id="shield" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6zM8.5 12l2 2 5-5"/></symbol>
@@ -188,7 +207,8 @@ dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
     </div>
     <div class="actions">
       <input type="file" id="picker" multiple hidden>
-      <button id="open" class="primary"><svg><use href="#folder"/></svg><span data-t="open"></span></button>
+      <button id="find-folder" class="primary" hidden><svg><use href="#search"/></svg><span data-t="searchFolder"></span></button>
+      <button id="open" class="secondary"><svg><use href="#folder"/></svg><span data-t="open"></span></button>
       <button id="guide"><svg><use href="#help"/></svg><span data-t="guide"></span></button>
     </div>
   </section>
@@ -201,6 +221,7 @@ dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
     <aside>
       <div class="find">
         <input id="filter" autocomplete="off" spellcheck="false" type="search">
+        <button id="rescan" hidden><svg><use href="#search"/></svg><span></span></button>
         <select id="files"></select>
       </div>
       <h2><svg><use href="#clock"/></svg><span data-t="history"></span><span id="count"></span></h2>
@@ -233,18 +254,31 @@ dd {font:13px var(--mono);margin:0;overflow-wrap:anywhere}
   <p class="foot"><svg><use href="#shield"/></svg><span data-t="foot"></span></p>
   <noscript>Enable JavaScript to parse the files locally. Or use the LostPatch command line tool.</noscript>
 </main>
-<dialog id="about">
+<dialog id="about" aria-labelledby="dialog-title">
   <form method="dialog"><button id="close" aria-label="Close" value="close">×</button></form>
-  <h2 data-t="guide"></h2>
+  <h2 id="dialog-title"></h2>
+  <form id="lookup" hidden>
+    <label for="needle" data-t="fileLabel"></label>
+    <input id="needle" placeholder="invoice.ts" autocomplete="off" spellcheck="false" required maxlength="4096">
+    <input type="file" id="directory" webkitdirectory multiple hidden>
+  </form>
   <p data-t="guide1"></p>
   <dl>
     <dt>Codex</dt><dd>~/.codex/sessions/</dd>
     <dt>Claude Code</dt><dd>~/.claude/projects/</dd>
     <dt>DSH</dt><dd>~/.dsh/sessions/</dd>
   </dl>
-  <p data-t="guide2"></p>
-  <p data-t="guide3"></p>
-  <p data-t="guide4"></p>
+  <section id="tips">
+    <p data-t="guide2"></p>
+    <p data-t="guide3"></p>
+    <p data-t="guide4"></p>
+  </section>
+  <section id="folder-action" hidden>
+    <p data-t="folderPrivacy"></p>
+    <button id="choose-folder" form="lookup" type="submit" class="primary">
+      <svg><use href="#folder"/></svg><span data-t="chooseFolder"></span>
+    </button>
+  </section>
 </dialog>
 <div id="overlay" hidden data-t="drop"></div>
 <div role="status" id="toast" hidden></div>
@@ -646,6 +680,15 @@ class Session {
   // Read the outcome first. A later tool output describes the same operation.
   fileChange(id, event) {
     if (!str(id) || !id) return
+    // Desktop exec and its nested patch use different IDs. A native event
+    // supersedes pending guesses for its paths, even when the patch failed.
+    if (this.pending.size) {
+      const paths = new Set(Object.keys(event.changes ?? {}).map((p) => label(p, this.cwd)))
+      for (const entry of this.pending.values()) {
+        if (entry.wrapped)
+          entry.changes = entry.changes.filter((c) => !paths.has(label(c.path, entry.meta.cwd)))
+      }
+    }
     const failed = ['failed', 'declined', 'cancelled', 'canceled', 'rejected', 'aborted'].includes(
       event.status,
     )
@@ -1014,11 +1057,34 @@ function difference(latest, picked) {
 const words = {
   local: ['Local only', '仅在本机处理'],
   open: ['Open logs', '打开日志'],
+  searchFolder: ['Search a folder', '搜索文件夹'],
+  chooseFolder: ['Choose a session folder', '选择会话文件夹'],
+  fileLabel: ['Filename or path, e.g. src/invoice.ts', '文件名或路径，例如 src/invoice.ts'],
+  folderPrivacy: [
+    'Choose only the session folder you want to search. Your browser will share its files with this tab. LostPatch reads JSONL logs locally and keeps only matches in the results.',
+    '请只选择要查的会话文件夹。浏览器会让本页访问所选目录下的文件，LostPatch 在本机读取 JSONL 日志，只在结果中保留匹配项。',
+  ],
+  folder: ['Folder search', '文件夹搜索'],
+  another: ['Search for another file', '重新搜索'],
+  noLogs: [
+    'No .jsonl, .jsonl.zst or .jsonl.zstd logs in the selected folder.',
+    '所选目录里没有 .jsonl、.jsonl.zst 或 .jsonl.zstd 日志。',
+  ],
+  noFolderMatch: [
+    'No matching version in the scanned logs. Try the filename alone or another session folder.',
+    '在已扫描的日志中没找到匹配版本。可以只填文件名，或试试另一个会话目录。',
+  ],
+  demoFilter: ['Filter demo…', '筛选示例文件…'],
+  noExample: [
+    'No match in the example. Your local files have not been searched.',
+    '示例里没有这个文件。还没有搜索你的本机日志。',
+  ],
+  cancel: ['Cancel', '取消搜索'],
   guide: ['Where are my logs?', '去哪找日志？'],
   heading: ['Find the code your agent overwrote.', '找回被 AI 覆盖的那版代码。'],
   lead: [
-    'Look through Codex, Claude Code and DSH logs for earlier versions, even without a commit. Drop session files here or explore the example below.',
-    '没有提交过也能试。拖入 Codex、Claude Code 或 DSH 会话文件，查找旧版本。也可以先试试下方示例。',
+    'Search Codex, Claude Code and DSH logs by filename, even without a commit. Drop session files here or try the example below.',
+    '没有提交过也能试。按文件名搜索 Codex、Claude Code 或 DSH 会话，或把日志拖到这里。',
   ],
   demo: ['Example', '示例'],
   live: ['Your logs', '本地日志'],
@@ -1041,8 +1107,12 @@ const words = {
     '仅在本页读取，不上传。请核对下载的文本，再决定如何使用。',
   ],
   guide1: [
-    'Pick session files from your home folder. On macOS, press ⌘⇧G in the file picker. On Windows, start from %USERPROFILE%.',
-    '在用户主目录中找会话文件。Mac 选择文件时按 ⌘⇧G，Windows 从 %USERPROFILE% 开始找。',
+    'Start in the session folder. On macOS press ⌘⇧G in the picker, or Ctrl+L on Linux, then paste one path below.',
+    '在文件选择框里，Mac 按 ⌘⇧G，Linux 按 Ctrl+L，粘贴下面的一条路径。',
+  ],
+  windows: [
+    'Copy a path below. In the picker, press Ctrl+L, paste the path and press Enter.',
+    '复制下面的一条路径。在选择框里按 Ctrl+L，将路径粘贴到地址栏并回车。',
   ],
   guide2: [
     'Choose one or more .jsonl or .jsonl.zstd files. Codex also has ~/.codex/archived_sessions/. For large archives use the Node 24 command line version.',
@@ -1060,6 +1130,7 @@ const words = {
   filter: ['Find a file…', '搜索文件名…'],
   choose: ['Select a file', '选择文件'],
   loading: ['Reading locally…', '正在本机读取…'],
+  checking: ['Looking for recorded versions…', '正在查找历史版本…'],
   none: [
     'No match. Try a different filename or open other session logs.',
     '没有找到。请换个文件名或打开其他会话日志。',
@@ -1121,6 +1192,8 @@ const el = (tag, cls = '', text = '') => {
 let lang = navigator.language.startsWith('zh') ? 1 : 0
 const t = (key) => words[key][lang]
 let demo = true,
+  scanning = false,
+  scope = '',
   groups = new Map(),
   selected = '',
   current = 0,
@@ -1130,6 +1203,15 @@ let demo = true,
 let warnings = new Set(),
   toastTimer
 const shortName = (s) => s.split(/[\\/]/).pop()
+const folderSupport = 'webkitdirectory' in $('directory')
+const windows = navigator.userAgent.includes('Windows')
+if (windows) {
+  for (const entry of document.querySelectorAll('#about dd'))
+    entry.textContent = entry.textContent.replace('~', '%USERPROFILE%').replaceAll('/', '\\')
+  document.querySelector('[data-t="guide1"]').dataset.t = 'windows'
+}
+$('find-folder').hidden = !folderSupport
+if (!folderSupport) $('open').className = 'primary'
 function notice(s) {
   $('notice').hidden = !s
   $('notice').textContent = s
@@ -1144,14 +1226,18 @@ function translate() {
   document.documentElement.lang = lang ? 'zh' : 'en'
   $('lang').textContent = lang ? 'EN' : '中文'
   for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t)
-  $('filter').placeholder = t('filter')
-  $('filter').setAttribute('aria-label', t('filter'))
   $('copy').title = t('copy')
   $('copy').setAttribute('aria-label', t('copy'))
   $('files').setAttribute('aria-label', t('choose'))
   $('code').setAttribute('aria-label', t('plain'))
 }
 function update() {
+  $('filter').hidden = !!scope
+  $('rescan').hidden = !scope
+  $('rescan').querySelector('span').textContent = safe(scope)
+  $('rescan').title = t('another')
+  $('filter').placeholder = t(demo ? 'demoFilter' : 'filter')
+  $('filter').setAttribute('aria-label', $('filter').placeholder)
   let size = 0
   for (const list of groups.values()) size += list.length
   $('summary').textContent = lang
@@ -1165,11 +1251,14 @@ function update() {
       (groups.size === 1 ? '' : 's') +
       ' · ' +
       size +
-      ' records'
-  $('mode').textContent = t(demo ? 'demo' : 'live')
+      ' record' +
+      (size === 1 ? '' : 's')
+  $('mode').textContent = t(demo ? 'demo' : scope ? 'folder' : 'live')
   $('mode').classList.toggle('live', !demo)
   $('clear').hidden = demo
-  notice([...warnings].map(t).join(' ') || (!groups.size ? t('nodata') : ''))
+  $('clear').textContent = t(scanning ? 'cancel' : 'clear')
+  if (scanning) $('summary').textContent = t('checking')
+  notice([...warnings].map(t).join(' ') || (!scope && !groups.size ? t('nodata') : ''))
   filter()
 }
 function filter() {
@@ -1299,7 +1388,19 @@ function draw() {
   $('source').textContent = ''
   $('status').textContent = ''
   if (!v) {
-    code.append(el('div', 'empty', t('none')))
+    if (scanning) {
+      code.append(el('div', 'empty', t('loading')))
+      return
+    }
+    const key = demo ? 'noExample' : scope ? (countLogs ? 'noFolderMatch' : 'noLogs') : 'none'
+    const empty = el('div', 'empty', t(key))
+    if (folderSupport) {
+      const again = el('button', '', t(scope ? 'another' : 'searchFolder'))
+      again.id = 'again'
+      again.onclick = () => showLookup(true)
+      empty.append(again)
+    }
+    code.append(empty)
     return
   }
   const msg =
@@ -1361,15 +1462,19 @@ async function* inflate(chunks, signal) {
   yield* ready
 }
 
-async function load(files) {
+async function load(files, needle = '') {
   active?.abort()
   const control = (active = new AbortController())
   const { signal } = control
+  const keep = files && !needle ? scope || $('filter').value : ''
+  scanning = true
   demo = !files
+  scope = needle
   groups = new Map()
   warnings = new Set()
   current = countLogs = 0
-  selected = $('filter').value = ''
+  selected = ''
+  $('filter').value = keep
   update()
   $('desk').setAttribute('aria-busy', 'true')
   $('desk').inert = true
@@ -1378,14 +1483,14 @@ async function load(files) {
   const input = files ?? example()
   let storage = 0,
     count = 0,
+    scanned = 0,
     tick = 0
   for (const log of input) {
     if (signal.aborted) return
-    let chunks
-    if (log.data) chunks = [log.data]
-    else {
-      chunks = log.stream()
-      if (/\.zstd?$/i.test(log.name)) {
+    try {
+      const id = countLogs++
+      let chunks = log.data ? [log.data] : log.stream()
+      if (!log.data && /\.zstd?$/i.test(log.name)) {
         try {
           chunks = chunks.pipeThrough(new DecompressionStream('zstd'))
         } catch {
@@ -1393,17 +1498,15 @@ async function load(files) {
           chunks = inflate(chunks, signal)
         }
       }
-    }
-    try {
-      const id = countLogs++
       const result = await scan(
         chunks,
         (v) => {
+          if (needle && !matches(v.path, needle)) return
           storage += v.body.length + v.path.length
           if (++count > 16000 || storage > 32 * 1024 * 1024) throw new RangeError('limit')
           const key = /^(?:[a-z]:[\\/]|\/|\\\\)/i.test(v.path) ? v.path : id + '\0' + v.path
           if (!groups.has(key)) groups.set(key, [])
-          groups.get(key).push({ ...v, log: log.name })
+          groups.get(key).push({ ...v, log: log.webkitRelativePath || log.name })
         },
         {
           signal,
@@ -1417,7 +1520,7 @@ async function load(files) {
                   ' / ' +
                   input.length +
                   ' · ' +
-                  Math.ceil(bytes / 1048576) +
+                  ((scanned + bytes) / 1048576).toFixed(1) +
                   ' MiB',
               )
               await new Promise((resolve) => setTimeout(resolve, 0))
@@ -1425,6 +1528,7 @@ async function load(files) {
           },
         },
       )
+      scanned += result.bytes
       if (result.bad || result.skipped || result.unsupported || result.unmatched) warnings.add('errors')
     } catch (e) {
       if (signal.aborted) return
@@ -1436,6 +1540,7 @@ async function load(files) {
     }
   }
   if (signal.aborted) return
+  scanning = false
   for (const list of groups.values()) list.sort(compare)
   selected = groups.keys().next().value ?? ''
   const list = groups.get(selected) ?? []
@@ -1469,7 +1574,39 @@ $('lang').onclick = () => {
   translate()
   update()
 }
-$('guide').onclick = () => $('about').showModal()
+function showLookup(search) {
+  $('lookup').hidden = $('folder-action').hidden = !search
+  $('tips').hidden = search
+  $('dialog-title').textContent = t(search ? 'searchFolder' : 'guide')
+  $('needle').value = scope || $('filter').value.trim()
+  $('about').showModal()
+  if (search) {
+    $('needle').focus()
+    $('needle').select()
+  }
+}
+$('guide').onclick = () => showLookup(false)
+$('find-folder').onclick = $('rescan').onclick = () => showLookup(true)
+$('lookup').onsubmit = (e) => {
+  e.preventDefault()
+  if (!$('needle').value.trim()) {
+    $('needle').value = ''
+    $('needle').reportValidity()
+    return
+  }
+  $('directory').click()
+}
+$('directory').onchange = (e) => {
+  if (!e.target.files.length) return
+  const logs = [...e.target.files].filter((file) => /\.jsonl(?:\.zstd?)?$/i.test(file.name))
+  e.target.value = ''
+  const needle = $('needle').value.trim()
+  $('about').close()
+  if (needle) load(logs, needle)
+}
+$('about').onclose = () => {
+  $('needle').value = ''
+}
 $('open').onclick = () => $('picker').click()
 $('picker').onchange = (e) => {
   const list = [...e.target.files]

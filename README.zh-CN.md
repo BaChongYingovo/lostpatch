@@ -56,6 +56,12 @@ node lostpatch.mjs cart.ts --save ID --out cart.recovered.txt
 
 Windows 的 `~` 代表用户主目录。命令行支持 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。网页内置了备用解码器，浏览器不支持 Zstandard 也可以预览压缩日志。大量文件和压缩帧校验请用命令行版。
 
+## 在 Codex 里使用
+
+可选的 [LostPatch 技能包](https://github.com/BaChongYingovo/lostpatch/releases/download/v0.1.1/lostpatch-skill.zip) 内置了同一个命令行程序。先查看[技能说明](SKILL.md)，再把压缩包中的 `lostpatch` 文件夹放进 Codex 技能目录，例如 `~/.agents/skills/`。如果已有同名安装，请先保留原版。新开一个会话，先用演示数据试用。
+
+> 用 $lostpatch 只查内置示例。找回 cart.ts 被覆盖前的版本，另存成一份新的文本文件，用补丁重建的结果核对一下。
+
 ## 这些结果能信到什么程度
 
 | 标记 | 如何理解 |

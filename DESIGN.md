@@ -42,7 +42,10 @@ npm ci --ignore-scripts
 node --test
 node scripts/build.mjs
 node dist/lostpatch.mjs --demo --json
+python scripts/pack-skill.py
 ```
+
+The optional final command packages the standalone CLI, MIT license and skill instructions. Python uses only its standard library.
 
 The seeded tests include 1,000 edit and patch round trips, 4,000 state transitions and 500 comparisons with repeated lines. They are bounded checks. They do not prove recovery on arbitrary transcripts.
 

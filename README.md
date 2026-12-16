@@ -56,6 +56,12 @@ A save refuses to overwrite an existing file. LostPatch never executes commands 
 
 On Windows, `~` is your user folder. The CLI respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The viewer includes a Zstandard fallback for browsers without native support. For large archives or frame checksum verification use the CLI.
 
+## Use it from Codex
+
+The optional [LostPatch skill](https://github.com/BaChongYingovo/lostpatch/releases/download/v0.1.1/lostpatch-skill.zip) bundles the same CLI. Review [its instructions](SKILL.md), then extract the `lostpatch` directory into a Codex skills folder such as `~/.agents/skills/`. Keep an existing installation if you already have one. Start a new session and try the sample first.
+
+> Use $lostpatch on the built-in demo only. Find the version of cart.ts before it was overwritten. Save a new text copy and verify it against the patch replay.
+
 ## How much should I trust a result?
 
 | Label | Evidence |
